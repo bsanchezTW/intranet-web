@@ -4,7 +4,11 @@ const { getStrategy, resolveCountryForUser } = require("./VacationEngine");
 const { getCurrentCountry } = require("../../config/country");
 const balanceService = require("./vacationBalanceService");
 const holidayService = require("./holidayService");
-const { VACATION_STATUS, VACATION_ACTIVE_STATUSES } = require("../../constants/vacationStatuses");
+const {
+  VACATION_STATUS,
+  VACATION_ACTIVE_STATUSES,
+  VACATION_ANNULLABLE_STATUSES,
+} = require("../../constants/vacationStatuses");
 const { VACATION_CONFIG } = require("../../constants/vacationConfig");
 const { VACATION_MESSAGES } = require("../../constants/vacationMessages");
 const { toDateOnly, todayInCountry } = require("../../utils/vacationDateUtils");
@@ -354,22 +358,7 @@ async function cancelRequest({ requestId, userId }) {
           error: VACATION_MESSAGES.cancelAlreadyStarted,
         };
       }
-      const storedAllocations = parsePeriodAllocations(request.period_allocations);
-      if (storedAllocations.length > 0) {
-        await balanceService.releaseAllocations(
-          client,
-          storedAllocations,
-          request.country_code,
-        );
-      } else {
-        // Fallback: solicitudes aprobadas antes de period_allocations
-        await balanceService.releaseDays(
-          client,
-          request.vacation_period_id,
-          requestDays(request),
-          request.country_code,
-        );
-      }
+      await releaseRequestDays(client, request);
     } else {
       await client.query("ROLLBACK");
       return { ok: false, error: VACATION_MESSAGES.cannotCancel };
@@ -383,6 +372,83 @@ async function cancelRequest({ requestId, userId }) {
     return { ok: true, request: rows[0] };
   } catch (err) {
     await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Devuelve a sus períodos los días que consumió una solicitud aprobada. */
+async function releaseRequestDays(client, request) {
+  const storedAllocations = parsePeriodAllocations(request.period_allocations);
+  if (storedAllocations.length > 0) {
+    await balanceService.releaseAllocations(client, storedAllocations, request.country_code);
+  } else {
+    // Solicitudes aprobadas antes de period_allocations.
+    await balanceService.releaseDays(
+      client,
+      request.vacation_period_id,
+      requestDays(request),
+      request.country_code,
+    );
+  }
+}
+
+/**
+ * Anulación por RR.HH.: deja sin efecto una solicitud que ya consumió días
+ * (aprobada, en curso o completada), aunque ya haya empezado. Devuelve los
+ * días a los períodos de los que salieron y guarda quién, cuándo y por qué.
+ *
+ * La fila no se borra: queda en 'cancelled' con annulled_at, y la ficha la
+ * muestra como «Anulada». `userId` (opcional) exige que sea de esa persona:
+ * la ruta llega desde su ficha.
+ */
+async function annulRequest({ requestId, annulledBy, reason, userId = null }) {
+  const motivo = reason ? String(reason).trim() : "";
+  if (!motivo) return { ok: false, error: VACATION_MESSAGES.annulReasonRequired };
+
+  const client = await db.getClient();
+  try {
+    await client.query("BEGIN");
+    const { rows: lockRows } = await client.query(
+      `SELECT * FROM vacation_requests WHERE id = $1 FOR UPDATE`,
+      [requestId],
+    );
+    const request = lockRows[0];
+    if (
+      !request ||
+      !requestBelongsToInstance(request) ||
+      (userId != null && String(request.user_id) !== String(userId))
+    ) {
+      await client.query("ROLLBACK");
+      return { ok: false, error: VACATION_MESSAGES.requestNotFound };
+    }
+    if (!VACATION_ANNULLABLE_STATUSES.includes(request.status)) {
+      await client.query("ROLLBACK");
+      return { ok: false, error: VACATION_MESSAGES.cannotAnnul };
+    }
+
+    await releaseRequestDays(client, request);
+
+    const { rows } = await client.query(
+      `UPDATE vacation_requests
+          SET status = $1, annulled_by = $2, annulled_at = NOW(), annul_reason = $3,
+              updated_at = NOW()
+        WHERE id = $4
+        RETURNING *`,
+      [VACATION_STATUS.CANCELLED, annulledBy, motivo, requestId],
+    );
+
+    // Perú: los bloques 15+15 se rehacen desde las solicitudes vigentes (ya
+    // sin esta) y el historial, que puede caber mejor con los días liberados.
+    if (request.user_id != null) {
+      await balanceService.reimputeHistoricalDays(request.user_id, client);
+    }
+
+    await client.query("COMMIT");
+    return { ok: true, request: rows[0], previousStatus: request.status };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -453,9 +519,11 @@ async function previewRequest({
 
 async function listForUser(userId) {
   const { rows } = await db.query(
-    `SELECT r.*, rv.first_name AS reviewer_first_name, rv.last_name AS reviewer_last_name
+    `SELECT r.*, rv.first_name AS reviewer_first_name, rv.last_name AS reviewer_last_name,
+            an.first_name AS annulled_by_first_name, an.last_name AS annulled_by_last_name
      FROM vacation_requests r
      LEFT JOIN users rv ON rv.id = r.reviewed_by
+     LEFT JOIN users an ON an.id = r.annulled_by
      WHERE r.user_id = $1
      ORDER BY r.created_at DESC`,
     [userId],
@@ -604,6 +672,7 @@ module.exports = {
   approveRequest,
   rejectRequest,
   cancelRequest,
+  annulRequest,
   previewRequest,
   listForUser,
   listForAdmin,

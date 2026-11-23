@@ -78,6 +78,10 @@ const VACATION_MESSAGES = {
   cancelAlreadyStarted:
     "Estas vacaciones ya empezaron, no se pueden cancelar.",
   cannotCancel: "Esta solicitud ya no se puede cancelar.",
+  cannotAnnul:
+    "Sólo se pueden anular solicitudes aprobadas, en curso o completadas. Una pendiente se rechaza.",
+  annulReasonRequired:
+    "Escribe el motivo de la anulación: queda en la ficha y se le envía al colaborador.",
   incompleteProfile:
     "Falta información de tu perfil para calcular los días. Contacta a RRHH.",
 
@@ -88,6 +92,8 @@ const VACATION_MESSAGES = {
   requestRejected: "Solicitud rechazada.",
   sendFailed: "No se pudo enviar la solicitud. Inténtalo de nuevo.",
   cancelFailed: "No se pudo cancelar la solicitud. Inténtalo de nuevo.",
+  requestAnnulled: "Solicitud anulada. Los días volvieron al saldo del colaborador.",
+  annulFailed: "No se pudo anular la solicitud. Inténtalo de nuevo.",
   loadMineFailed: "No pudimos cargar tus vacaciones. Inténtalo de nuevo.",
   loadGestionFailed:
     "No pudimos cargar la gestión de vacaciones. Inténtalo de nuevo.",

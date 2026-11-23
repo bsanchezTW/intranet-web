@@ -247,11 +247,35 @@ function sendPendingReminder(args) {
   return sendMail(buildPendingReminder(args));
 }
 
+/** Solicitud anulada por RR.HH. → colaborador (motivo y días devueltos). */
+function notifyAnnulled({ request, user }) {
+  if (!user || !user.email) return Promise.resolve();
+  return safeSend({
+    to: user.email,
+    subject: `Vacaciones anuladas — solicitud #${request.id}`,
+    senderName: MAIL_SENDERS.hr,
+    heading: "Solicitud de vacaciones anulada",
+    cta: { href: "/RRHH/vacaciones/mis-vacaciones", label: "Ver mis vacaciones" },
+    html: `
+      <p style="margin:0 0 16px 0;">Hola ${escapeHtml(fullName(user))},</p>
+      <p style="margin:0 0 16px 0;">
+        Recursos Humanos <strong>anuló</strong> tu solicitud de vacaciones
+        (${rangeText(request)}). Esos días volvieron a tu saldo.
+      </p>
+      <p style="margin:0;">Motivo: ${escapeHtml(request.annul_reason || "No especificado")}</p>
+    `,
+    text:
+      `Tu solicitud de vacaciones #${request.id} (${rangeText(request)}) fue anulada ` +
+      `y los días volvieron a tu saldo. Motivo: ${request.annul_reason || "No especificado"}.`,
+  });
+}
+
 module.exports = {
   notifyNewRequest,
   notifyApprover,
   notifyApproved,
   notifyRejected,
+  notifyAnnulled,
   buildPendingReminder,
   sendPendingReminder,
 };

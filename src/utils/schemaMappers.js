@@ -177,7 +177,12 @@ function mapVacationRequestForView(row) {
     endDateFmt: formatDisplay(row.end_date),
     days: vacationRequestDays(row),
     dayUnit: row.country_code === "PE" ? "calendario" : "hábiles",
-    statusLabel: vacationStatusLabel(row.status),
+    statusLabel: vacationStatusLabel(row.status, row.annulled_at),
+    annulled: Boolean(row.annulled_at),
+    annulledAtFmt: row.annulled_at ? formatDisplay(row.annulled_at) : null,
+    annulledByName:
+      [row.annulled_by_first_name, row.annulled_by_last_name].filter(Boolean).join(" ") ||
+      null,
     statusBadge: vacationStatusBadge(row.status),
     countryLabel: countryLabel(row.country_code),
     reviewerName,

@@ -790,6 +790,41 @@ router.post("/gestion/:userId/ajustar", sobrePersona(P.SALDO_AJUSTAR), async (re
   }
 });
 
+/**
+ * Anula una solicitud ya aprobada (aunque haya empezado o terminado) y
+ * devuelve sus días. La puede hacer quien ajusta saldos sobre esa persona.
+ */
+router.post(
+  "/gestion/:userId/solicitud/:id/anular",
+  sobrePersona(P.SALDO_AJUSTAR),
+  async (req, res) => {
+    const { userId, id } = req.params;
+    const backTo = `/RRHH/vacaciones/gestion/${encodeURIComponent(userId)}#solicitudes`;
+    try {
+      const result = await requestService.annulRequest({
+        requestId: id,
+        annulledBy: req.session.user.id,
+        reason: req.body.reason,
+        userId,
+      });
+      if (!result.ok) return redirectErr(res, backTo, result.error);
+
+      redirectOk(res, backTo, VACATION_MESSAGES.requestAnnulled);
+      afterResponse("aviso de anulación", async () => {
+        const profile = await balanceService.getUserVacationProfile(userId);
+        await Promise.all([
+          notificationService.notifyAnnulled({ request: result.request, user: profile }),
+          logChange(req, "anuló una solicitud de vacaciones", backTo),
+        ]);
+      });
+      return undefined;
+    } catch (err) {
+      console.error("Error anulando solicitud:", err);
+      return redirectErr(res, backTo, VACATION_MESSAGES.annulFailed);
+    }
+  },
+);
+
 router.post("/gestion/:userId/periodo/:periodId/record", sobrePersona(P.SALDO_AJUSTAR), async (req, res) => {
   const { userId, periodId } = req.params;
   const { record_met, record_notes } = req.body;

@@ -561,16 +561,39 @@
     <% } else { %>
       <table class="vac-table vac-table--stack">
         <thead>
-          <tr><th>Período</th><th>Días</th><th>Estado</th><th>Revisor</th><th>Notas</th></tr>
+          <tr><th>Período</th><th>Días</th><th>Estado</th><th>Revisor</th><th>Notas</th><% if (pv.ajustar) { %><th>Acción</th><% } %></tr>
         </thead>
         <tbody>
+          <% const anulables = ['approved', 'in_progress', 'completed']; %>
           <% requests.forEach(r => { %>
             <tr>
               <td data-label="Período"><%= r.startDateFmt %> → <%= r.endDateFmt %></td>
               <td data-label="Días"><%= r.days %> <%= r.dayUnit %></td>
               <td data-label="Estado"><span class="<%= r.statusBadge %>"><%= r.statusLabel %></span></td>
               <td data-label="Revisor"><%= r.reviewerName || '-' %></td>
-              <td data-label="Notas"><%= r.reviewer_notes || r.requester_notes || '-' %></td>
+              <td data-label="Notas">
+                <% if (r.annulled) { %>
+                  Anulada<%= r.annulledByName ? ' por ' + r.annulledByName : '' %> el <%= r.annulledAtFmt %>: <%= r.annul_reason %>
+                <% } else { %>
+                  <%= r.reviewer_notes || r.requester_notes || '-' %>
+                <% } %>
+              </td>
+              <% if (pv.ajustar) { %>
+                <td data-label="Acción">
+                  <% if (anulables.includes(r.status)) { %>
+                    <form
+                      class="vac-inline-form js-annul-form"
+                      method="POST"
+                      action="<%= fichaPath %>/solicitud/<%= r.id %>/anular"
+                      data-dias="<%= r.days %>"
+                      data-rango="<%= r.startDateFmt %> al <%= r.endDateFmt %>"
+                    >
+                      <input type="hidden" name="reason" value="">
+                      <button type="submit" class="vac-btn vac-btn-cancel vac-btn-sm">Anular</button>
+                    </form>
+                  <% } else { %>-<% } %>
+                </td>
+              <% } %>
             </tr>
           <% }) %>
         </tbody>
@@ -597,5 +620,31 @@
   body: include('partials/modal_datos', { fichaPath, nombre })
 }) %>
 
+<script nonce="<%= locals.cspNonce %>">
+  // Anular: pide el motivo (va a la ficha y al correo del colaborador) y envía.
+  document.querySelectorAll('.js-annul-form').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      if (form.dataset.motivoListo === '1') {
+        delete form.dataset.motivoListo;
+        return;
+      }
+      e.preventDefault();
+      const reason = await IntranetDialog.prompt({
+        title: '¿Anular estas vacaciones?',
+        message:
+          'La solicitud del ' + form.dataset.rango + ' queda anulada y sus ' +
+          form.dataset.dias + ' día(s) vuelven al saldo. Se le avisa al colaborador por correo con este motivo.',
+        label: 'Motivo de la anulación',
+        multiline: true,
+        acceptLabel: 'Anular',
+        tone: 'peligro',
+      });
+      if (!reason) return;
+      form.querySelector('input[name="reason"]').value = reason;
+      form.dataset.motivoListo = '1';
+      form.requestSubmit();
+    });
+  });
+</script>
 <script src="/js/vacaciones-tabs.js?v=20261015a" defer></script>
 <script src="/js/vacaciones-historial.js?v=20261013b" defer></script>

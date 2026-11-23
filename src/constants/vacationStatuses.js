@@ -49,7 +49,16 @@ const COUNTRY_LABELS = {
   PE: "Perú",
 };
 
-function vacationStatusLabel(status) {
+/** Estados que RR.HH. puede anular: los que ya consumieron días. */
+const VACATION_ANNULLABLE_STATUSES = [
+  VACATION_STATUS.APPROVED,
+  VACATION_STATUS.IN_PROGRESS,
+  VACATION_STATUS.COMPLETED,
+];
+
+/** Etiqueta del estado; una cancelada por RR.HH. (annulled_at) se lee «Anulada». */
+function vacationStatusLabel(status, annulledAt = null) {
+  if (status === VACATION_STATUS.CANCELLED && annulledAt) return "Anulada";
   return VACATION_STATUS_LABELS[status] || status;
 }
 
@@ -67,6 +76,7 @@ module.exports = {
   VACATION_STATUS_LABELS,
   VACATION_STATUS_BADGE,
   VACATION_ACTIVE_STATUSES,
+  VACATION_ANNULLABLE_STATUSES,
   COUNTRY,
   COUNTRY_LABELS,
   vacationStatusLabel,

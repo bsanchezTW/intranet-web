@@ -415,7 +415,7 @@ async function exportRequests({ workAreaId = null, status = null } = {}) {
         from: formatDisplay(r.start_date),
         to: formatDisplay(r.end_date),
         days: Number(r.calendar_days ?? r.business_days ?? 0),
-        status: vacationStatusLabel(r.status),
+        status: vacationStatusLabel(r.status, r.annulled_at),
         reviewer:
           [r.reviewer_first_name, r.reviewer_last_name].filter(Boolean).join(" ") || "—",
         reviewedAt: r.reviewed_at ? formatDisplay(r.reviewed_at) : "—",

@@ -915,6 +915,10 @@ CREATE TABLE IF NOT EXISTS chile.vacation_requests (
   -- Jefe que debe resolverla, congelado al crearla según el organigrama.
   -- NULL: el solicitante es jefe en toda su cadena; la resuelve RRHH.
   approver_user_id integer REFERENCES chile.users(id) ON DELETE SET NULL,
+  -- Anulación por RR.HH. (status 'cancelled' + quién, cuándo y por qué).
+  annulled_by integer REFERENCES chile.users(id) ON DELETE SET NULL,
+  annulled_at timestamp with time zone,
+  annul_reason text,
   CHECK (end_date >= start_date)
 );
 CREATE INDEX IF NOT EXISTS idx_vacation_requests_user ON chile.vacation_requests (user_id);

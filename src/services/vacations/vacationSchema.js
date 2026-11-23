@@ -110,6 +110,12 @@ const DDL_STATEMENTS = [
   // Jefe que resuelve la solicitud según el organigrama, congelado al crearla.
   `ALTER TABLE vacation_requests ADD COLUMN IF NOT EXISTS approver_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
   `CREATE INDEX IF NOT EXISTS idx_vacation_requests_approver ON vacation_requests (approver_user_id, status) WHERE approver_user_id IS NOT NULL`,
+  // Anulación por RR.HH.: la solicitud pasa a 'cancelled', devuelve sus días y
+  // guarda quién, cuándo y por qué. Sin annulled_at, 'cancelled' es la
+  // cancelación del propio colaborador.
+  `ALTER TABLE vacation_requests ADD COLUMN IF NOT EXISTS annulled_by INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+  `ALTER TABLE vacation_requests ADD COLUMN IF NOT EXISTS annulled_at TIMESTAMPTZ`,
+  `ALTER TABLE vacation_requests ADD COLUMN IF NOT EXISTS annul_reason TEXT`,
 
   // vacation_balance_adjustments (IDENTITY; ensure_id_strategy convierte filas viejas)
   `CREATE TABLE IF NOT EXISTS vacation_balance_adjustments (
