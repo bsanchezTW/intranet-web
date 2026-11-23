@@ -2170,3 +2170,30 @@ details[open] > .perm-abrir {
 .perm-varios__item select:disabled {
   opacity: 0.55;
 }
+
+/* Visibilidad de módulos por país */
+.perm-visib__celda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.perm-visib__celda .perm-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.perm-visib__form {
+  display: inline;
+}
+
+.perm-visib__cambio {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.76rem;
+}
+
+.perm-visib__nota {
+  margin-top: 12px;
+}

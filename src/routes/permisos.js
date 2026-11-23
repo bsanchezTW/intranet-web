@@ -12,6 +12,9 @@ const { computePermissions } = require("../services/permissions/resolver");
 const { orgTree, areaInOrg, managersUp } = require("../services/permissions/orgView");
 const { withQueryParam } = require("../utils/returnTo");
 const impersonation = require("../services/permissions/impersonation");
+const moduleVisibility = require("../services/permissions/moduleVisibility");
+const visibilityStore = require("../services/permissions/moduleVisibilityStore");
+const { COUNTRY_CODES } = require("../config/country");
 
 /**
  * Gestión de Permisos (/permisos). Sólo el superadmin entra: para el resto la
@@ -25,11 +28,12 @@ const impersonation = require("../services/permissions/impersonation");
  *   /permisos/jefes           lo asignado a los jefes de área
  *   /permisos/usuarios[/:id]  ficha: asignaciones y permisos efectivos con su origen
  *   /permisos/usuarios/:id/ingresar-como  navegar la intranet como esa persona
+ *   /permisos/visibilidad     mostrar u ocultar un módulo en Chile, Perú o los dos
  *   /permisos/auditoria       quién cambió qué
  */
 
 const BASE = "/permisos";
-const CSS = ["/css/permisos.css?v=20261105e"];
+const CSS = ["/css/permisos.css?v=20261123a"];
 const JS = ["/js/permisos.js?v=20261105b"];
 
 router.use((req, res, next) => {
@@ -434,6 +438,53 @@ router.post("/usuarios/:id/ingresar-como", async (req, res) => {
     }
     logger.error("suplantacion", err);
     return res.redirect(withQueryParam(volverA, "error", "No se pudo iniciar sesión como esta persona."));
+  }
+});
+
+// --- Visibilidad de módulos por país --------------------------------------
+
+router.get("/visibilidad", async (req, res, next) => {
+  try {
+    const ctx = await baseContext(req);
+    await visibilityStore.refresh();
+    const changes = await visibilityStore.listChanges();
+    render(res, "visibilidad", "Visibilidad de módulos", "visibilidad", {
+      ...ctx,
+      matrix: moduleVisibility.visibilityMatrix(),
+      changes,
+      countryCodes: COUNTRY_CODES,
+      countryName: visibilityStore.countryName,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Muestra u oculta un módulo. `paises`: "CL", "PE" o "ambos"; `visible`: "1"/"0".
+ */
+router.post("/visibilidad", async (req, res) => {
+  const to = `${BASE}/visibilidad`;
+  try {
+    const paises = String(req.body.paises || "");
+    const countries = paises === "ambos" ? COUNTRY_CODES.filter((c) => moduleVisibility.moduleExistsIn(req.body.module, c)) : [paises];
+    const visible = req.body.visible === "1";
+    const user = req.session.user || {};
+    await visibilityStore.setVisibility({
+      module: String(req.body.module || ""),
+      countries,
+      visible,
+      actorId: actorId(req),
+      actorName: user.nombre || [user.first_name, user.last_name].filter(Boolean).join(" ") || null,
+    });
+    const mod = moduleVisibility.moduleDefinition(req.body.module);
+    const donde = countries.map(visibilityStore.countryName).join(" y ");
+    return ok(res, to, `${mod.label}: ${visible ? "visible" : "oculto"} en ${donde}`);
+  } catch (err) {
+    if (err instanceof visibilityStore.VisibilityInputError) {
+      return res.redirect(withQueryParam(to, "error", err.message));
+    }
+    return fail(res, to, err);
   }
 });
 

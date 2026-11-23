@@ -21,6 +21,8 @@ const ACCIONES = {
   'suplantacion.iniciar': 'Inició sesión como otra persona',
   'suplantacion.accion': 'Actuó como otra persona',
   'suplantacion.terminar': 'Volvió a su cuenta',
+  'modulo.ocultar': 'Ocultó un módulo',
+  'modulo.mostrar': 'Mostró un módulo',
 };
 const cuando = (d) => new Date(d).toLocaleString('es-' + country, { timeZone: countryConfig.timezone, dateStyle: 'short', timeStyle: 'short' });
 const json = (v) => v == null ? null : JSON.stringify(v, null, 2);

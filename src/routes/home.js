@@ -391,6 +391,7 @@ router.get("/", requirePermission("inicio.acceso"), async (req, res) => {
           features: res.locals.features,
           preference: quickPreference,
           corporateSite: res.locals.countryConfig.corporateSite,
+          hiddenModules: res.locals.hiddenModules,
         })
       : null;
 
@@ -448,6 +449,7 @@ router.post(
       features: res.locals.features,
       preference: null,
       corporateSite: res.locals.countryConfig.corporateSite,
+      hiddenModules: res.locals.hiddenModules,
     });
     const sanitized = sanitizeHomeQuickAccess(req.body, resolved.defaults);
 

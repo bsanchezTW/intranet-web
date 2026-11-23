@@ -115,6 +115,43 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA shared
 ALTER DEFAULT PRIVILEGES IN SCHEMA shared
   GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO intranet_chile, intranet_peru;
 
+-- Visibilidad de módulos por país (Gestión de Permisos → Visibilidad).
+-- Compartida para que el superadmin de una intranet pueda ocultar o mostrar
+-- un módulo en una o en las dos. Sin fila = visible. Un módulo oculto no da
+-- ningún permiso (ni al superadmin) y sus rutas responden 404.
+-- updated_by guarda el id del usuario en el schema de su país (sin FK: los
+-- usuarios de Chile y Perú viven en tablas distintas).
+CREATE TABLE IF NOT EXISTS shared.module_visibility (
+  country_code    character varying(2) NOT NULL CHECK (country_code IN ('CL', 'PE')),
+  module          character varying(40) NOT NULL,
+  visible         boolean NOT NULL DEFAULT true,
+  updated_by      integer,
+  updated_by_name character varying(200),
+  updated_from    character varying(2) CHECK (updated_from IN ('CL', 'PE')),
+  updated_at      timestamp with time zone NOT NULL DEFAULT now(),
+  PRIMARY KEY (country_code, module)
+);
+
+ALTER TABLE shared.module_visibility ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'DROP POLICY IF EXISTS deny_postgrest ON shared.module_visibility';
+    EXECUTE 'CREATE POLICY deny_postgrest ON shared.module_visibility FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)';
+  END IF;
+END$$;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON shared.module_visibility TO intranet_chile, intranet_peru;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT ALL ON TABLE shared.module_visibility TO service_role;
+  END IF;
+END$$;
+
 -- Chile y Perú ven el mismo catálogo a través de search_path.
 CREATE SCHEMA IF NOT EXISTS chile;
 CREATE SCHEMA IF NOT EXISTS peru;

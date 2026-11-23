@@ -25,6 +25,15 @@ const personasDe = (key) => (typeof holders !== 'undefined' && holders && holder
         <h3><%= current.label %></h3>
         <span class="perm-muted"><%= current.permissions.length %> permisos</span>
       </div>
+      <% if (typeof hiddenModules !== 'undefined' && hiddenModules && hiddenModules.has(current.module)) { %>
+        <div class="perm-banner perm-banner--deny">
+          <span class="perm-banner__icono" aria-hidden="true"><%- icono('eye-off') %></span>
+          <div>
+            <strong>Este módulo está oculto en esta intranet.</strong>
+            Nadie lo ve ni lo usa, tampoco los superadmins. Lo asignado aquí vuelve a valer cuando se muestre de nuevo en <a href="/permisos/visibilidad#m-<%= current.module %>">Visibilidad</a>.
+          </div>
+        </div>
+      <% } %>
       <% const sinEfecto = current.permissions.filter(function (p) { return p.sinEfecto; }); %>
       <% if (sinEfecto.length) { %>
         <div class="perm-banner perm-banner--warn">

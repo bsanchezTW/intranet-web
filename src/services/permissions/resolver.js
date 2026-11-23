@@ -1,5 +1,6 @@
 const { chainFrom, descendantIds } = require("../workAreaTree");
 const { SCOPE } = require("./scopes");
+const { isModuleHidden } = require("./moduleVisibility");
 
 /**
  * Permisos efectivos de una persona. Funciones puras sobre una foto de la
@@ -169,6 +170,9 @@ class EffectivePermissions {
   can(key) {
     const definition = this.catalog.byKey.get(key);
     if (!definition) return false;
+    // Módulo oculto en este país (Gestión de Permisos → Visibilidad): nadie
+    // lo tiene, ni el superadmin. Las asignaciones quedan para cuando vuelva.
+    if (isModuleHidden(definition.module, this.catalog.country)) return false;
     if (this.superadmin) return true;
     const entry = this.granted.get(key);
     if (!entry) return false;
@@ -186,6 +190,7 @@ class EffectivePermissions {
   coverage(key) {
     const definition = this.catalog.byKey.get(key);
     if (!definition || !definition.scopes) return null;
+    if (!this.can(key)) return null;
     if (this.superadmin) return { all: true, own: true, areaIds: [] };
     const entry = this.granted.get(key);
     if (!entry || !this.can(key)) return null;

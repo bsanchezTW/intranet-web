@@ -47,7 +47,9 @@ const requirePermission = require("./middlewares/requirePermission");
 const { crossOriginProtection } = require("./middlewares/crossOriginProtection");
 const { securityHeaders, cspReportRouter } = require("./middlewares/securityHeaders");
 const { saveSessionBeforeRedirect } = require("./middlewares/saveSessionBeforeRedirect");
-const { getFeatures, isFeatureEnabled } = require("./config/features");
+const { isFeatureEnabled } = require("./config/features");
+const moduleVisibility = require("./services/permissions/moduleVisibility");
+const moduleVisibilityStore = require("./services/permissions/moduleVisibilityStore");
 const { checkSessionAccount } = require("./services/access/accountStatus");
 const { canAccessContent, classifyContentPath } = require("./services/access/contentAccess");
 const { veListadoDeCarpetas } = require("./services/documents/processAccess");
@@ -564,7 +566,9 @@ app.use(async (req, res, next) => {
   res.locals.country = countryConfig.code;
   res.locals.countryConfig = countryConfig;
   // Capacidades de la instancia, para filtrar navegación y bloques de UI.
-  res.locals.features = getFeatures();
+  // Las de módulos ocultos en Gestión de Permisos → Visibilidad van apagadas.
+  res.locals.features = moduleVisibility.visibleFeatures();
+  res.locals.hiddenModules = moduleVisibility.hiddenModules();
   res.locals.esqueletoPagina = pageSkeletonFor(req.path);
 
   res.locals.usuario = req.session.user || null;
@@ -884,6 +888,13 @@ async function runStartupDbTasks() {
   steps.push(async () => {
     await asegurarSchemaGastos();
     await asegurarSchemaCentrosCosto();
+  });
+
+  // Visibilidad de módulos (compartida con la otra intranet): antes de abrir,
+  // para que un módulo oculto no asome en las primeras peticiones.
+  steps.push(async () => {
+    await moduleVisibilityStore.refresh();
+    moduleVisibilityStore.startAutoRefresh();
   });
 
   for (const step of steps) {

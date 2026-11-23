@@ -1,0 +1,97 @@
+<%
+const icono = (name) => include('../partials/icon', { name: name });
+const fecha = (d) => new Date(d).toLocaleDateString('es-' + country, { timeZone: countryConfig.timezone });
+const ultimo = (pais, modulo) => changes.get(pais + ':' + modulo) || null;
+%>
+<div class="perm-wrap">
+  <%- include('partials/cabecera', {
+    titulo: 'Visibilidad de módulos',
+    descripcion: 'Muestra u oculta un módulo completo en Chile, en Perú o en los dos. Un módulo oculto desaparece de menús, inicio y accesos para todos, también para los superadmins, y sus páginas dejan de abrir. Los permisos asignados se conservan: al volver a mostrarlo, cada persona recupera lo que tenía.',
+    seccion: 'visibilidad',
+  }) %>
+
+  <div class="panel">
+    <table class="perm-table perm-table--responsive perm-visib">
+      <thead>
+        <tr>
+          <th scope="col">Módulo</th>
+          <% countryCodes.forEach(function (c) { %>
+            <th scope="col"><%= countryName(c) %><% if (c === country) { %> <span class="perm-muted">(esta intranet)</span><% } %></th>
+          <% }) %>
+          <th scope="col" class="perm-table__accion">Los dos países</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% matrix.forEach(function (m) { %>
+          <% const enAmbos = countryCodes.every(function (c) { return m.countries[c].exists; }); %>
+          <% const todosVisibles = countryCodes.every(function (c) { return !m.countries[c].exists || m.countries[c].visible; }); %>
+          <tr id="m-<%= m.module %>">
+            <td data-label="Módulo"><strong><%= m.label %></strong></td>
+            <% countryCodes.forEach(function (c) { %>
+              <% const est = m.countries[c]; const cambio = ultimo(c, m.module); %>
+              <td data-label="<%= countryName(c) %>">
+                <% if (!est.exists) { %>
+                  <span class="perm-chip perm-chip--linea" title="El módulo no está construido para <%= countryName(c) %>: encenderlo ahí es un cambio de código.">No existe aquí</span>
+                <% } else if (!m.canHide) { %>
+                  <span class="perm-chip">Siempre visible</span>
+                <% } else { %>
+                  <div class="perm-visib__celda">
+                    <% if (est.visible) { %>
+                      <span class="perm-chip"><%- icono('eye') %> Visible</span>
+                    <% } else { %>
+                      <span class="perm-chip perm-chip--deny"><%- icono('eye-off') %> Oculto</span>
+                    <% } %>
+                    <form
+                      class="perm-visib__form"
+                      method="POST"
+                      action="/permisos/visibilidad"
+                      <% if (est.visible) { %>
+                        data-confirm="<%= m.label %> desaparecerá para todos en <%= countryName(c) %>, también para los superadmins, y sus páginas dejarán de abrir. Los permisos asignados se conservan."
+                        data-confirm-title="¿Ocultar <%= m.label %> en <%= countryName(c) %>?"
+                        data-confirm-accept="Ocultar"
+                        data-confirm-tone="peligro"
+                      <% } %>
+                    >
+                      <input type="hidden" name="module" value="<%= m.module %>">
+                      <input type="hidden" name="paises" value="<%= c %>">
+                      <input type="hidden" name="visible" value="<%= est.visible ? '0' : '1' %>">
+                      <button type="submit" class="perm-btn perm-btn--sm <%= est.visible ? 'perm-btn--sec' : '' %>"><%= est.visible ? 'Ocultar' : 'Mostrar' %></button>
+                    </form>
+                  </div>
+                  <% if (cambio) { %>
+                    <span class="perm-muted perm-visib__cambio"><%= cambio.visible ? 'Mostrado' : 'Oculto' %> por <%= cambio.updated_by_name || 'alguien' %><%= cambio.updated_from && cambio.updated_from !== c ? ' desde ' + countryName(cambio.updated_from) : '' %> el <%= fecha(cambio.updated_at) %></span>
+                  <% } %>
+                <% } %>
+              </td>
+            <% }) %>
+            <td data-label="Los dos países" class="perm-table__accion">
+              <% if (m.canHide && enAmbos) { %>
+                <form
+                  method="POST"
+                  action="/permisos/visibilidad"
+                  <% if (todosVisibles) { %>
+                    data-confirm="<%= m.label %> desaparecerá para todos en Chile y en Perú, también para los superadmins. Los permisos asignados se conservan."
+                    data-confirm-title="¿Ocultar <%= m.label %> en los dos países?"
+                    data-confirm-accept="Ocultar en los dos"
+                    data-confirm-tone="peligro"
+                  <% } %>
+                >
+                  <input type="hidden" name="module" value="<%= m.module %>">
+                  <input type="hidden" name="paises" value="ambos">
+                  <input type="hidden" name="visible" value="<%= todosVisibles ? '0' : '1' %>">
+                  <button type="submit" class="perm-btn perm-btn--sm perm-btn--sec"><%= todosVisibles ? 'Ocultar en los dos' : 'Mostrar en los dos' %></button>
+                </form>
+              <% } else { %>
+                <span class="perm-muted">—</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="perm-muted perm-visib__nota">
+    El cambio vale al instante en esta intranet; la otra lo toma en menos de un minuto.
+    Inicio y Mi perfil no se pueden ocultar: sin ellos nadie podría entrar.
+  </p>
+</div>

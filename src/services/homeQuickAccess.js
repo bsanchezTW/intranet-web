@@ -48,6 +48,8 @@ const ITEMS = Object.freeze({
   },
   academy: {
     id: "academy",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "cursos",
     label: "Academy",
     href: "/cursos",
     glyph: { kind: "img", src: "/img/academy-logo.png", tone: "green" },
@@ -78,6 +80,8 @@ const ITEMS = Object.freeze({
   },
   soporte: {
     id: "soporte",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "soporte",
     label: "Soporte",
     href: "/soporte",
     feature: "supportTickets",
@@ -86,6 +90,8 @@ const ITEMS = Object.freeze({
   },
   vacaciones: {
     id: "vacaciones",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "vacaciones",
     label: "Vacaciones",
     href: "/RRHH/vacaciones",
     feature: "vacations",
@@ -93,30 +99,40 @@ const ITEMS = Object.freeze({
   },
   organigrama: {
     id: "organigrama",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "organigrama",
     label: "Organigrama",
     href: "/RRHH/organigrama",
     glyph: { kind: "icon", name: "users", tone: "indigo" },
   },
   noticias: {
     id: "noticias",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "noticias",
     label: "Noticias",
     href: "/noticias",
     glyph: { kind: "icon", name: "news", tone: "brand" },
   },
   galeria: {
     id: "galeria",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "eventos",
     label: "Galería",
     href: "/marketing/eventos",
     glyph: { kind: "icon", name: "camera", tone: "mint" },
   },
   apps: {
     id: "apps",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "apps",
     label: "Apps",
     href: "/apps",
     glyph: { kind: "icon", name: "grid", tone: "green" },
   },
   rendiciones: {
     id: "rendiciones",
+    // Módulo del catálogo de permisos: si se oculta, el acceso desaparece.
+    module: "gastos",
     label: "Rendiciones",
     href: "/gastos/nueva/rendicion",
     feature: "expenseRequests",
@@ -144,13 +160,17 @@ function presentItem(item, corporateSite) {
   };
 }
 
-function isAvailable(item, features) {
+function isAvailable(item, features, hiddenModules) {
+  if (item.module && hiddenModules && hiddenModules.has(item.module)) return false;
   if (!item.feature) return true;
   return Boolean(features && features[item.feature]);
 }
 
-/** Lista del país, en el orden por defecto, ya filtrada por features. */
-function catalogForCountry(countryCode, features, corporateSite) {
+/**
+ * Lista del país, en el orden por defecto, ya filtrada por features y sin los
+ * accesos de módulos ocultos (Gestión de Permisos → Visibilidad).
+ */
+function catalogForCountry(countryCode, features, corporateSite, hiddenModules = null) {
   const code = String(countryCode || "").toUpperCase();
   const order = COUNTRY_ORDER[code];
   if (!order) {
@@ -158,7 +178,7 @@ function catalogForCountry(countryCode, features, corporateSite) {
   }
   return order
     .map((id) => ITEMS[id])
-    .filter((item) => item && isAvailable(item, features))
+    .filter((item) => item && isAvailable(item, features, hiddenModules))
     .map((item) => presentItem(item, corporateSite));
 }
 
@@ -202,8 +222,9 @@ function resolveHomeQuickAccess({
   features,
   preference,
   corporateSite,
+  hiddenModules = null,
 }) {
-  const catalog = catalogForCountry(countryCode, features, corporateSite);
+  const catalog = catalogForCountry(countryCode, features, corporateSite, hiddenModules);
   const byId = new Map(catalog.map((item) => [item.id, item]));
   const allowed = new Set(byId.keys());
   const stored = readPreference(preference);
