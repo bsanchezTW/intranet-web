@@ -65,8 +65,10 @@ const FEATURE_MATRIX = {
     logistics: true,
   },
   PE: {
-    // Sin tabla linkedin_posts ni tokens; no se sincroniza el feed.
-    linkedinFeed: false,
+    // Feed de LinkedIn: la misma página de empresa y la misma app de
+    // LinkedIn que Chile. El token y los posts quedan en el schema de Perú,
+    // así que alguien con «Conectar la cuenta de LinkedIn» la conecta aquí.
+    linkedinFeed: true,
     // UF es un indicador chileno; no aplica en la home de Perú.
     chileUfIndicator: false,
     // El casino / menú de almuerzo es de la oficina de Chile.

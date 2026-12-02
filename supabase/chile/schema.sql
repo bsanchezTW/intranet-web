@@ -1,4 +1,4 @@
-﻿-- Schema Chile. Extra vs Perú: linkedin_posts.
+﻿-- Schema Chile. Mismo núcleo que Perú.
 -- El catálogo de Aplicaciones vive en shared.applications
 -- (supabase/shared/schema.sql); chile.applications es una vista.
 -- La galería vive en shared.events; chile.events es una vista.

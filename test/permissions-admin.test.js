@@ -469,7 +469,7 @@ describe("quitarle un permiso a una persona", () => {
   });
 
   it("quiénes lo tienen, persona por persona, y a quién se le denegó", async () => {
-    if (!getCatalog(getCurrentCountry()).byKey.has(KEY)) return; // LinkedIn es sólo de Chile.
+    if (!getCatalog(getCurrentCountry()).byKey.has(KEY)) return; // El país no tiene LinkedIn.
     const catalog = getCatalog(getCurrentCountry());
     const areas = [{ id: 2, area_name: "Finanzas", parent_area_id: null, manager_user_id: null }];
     const users = [

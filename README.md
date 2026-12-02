@@ -21,7 +21,8 @@ Intranet corporativa de Transworld. Un mismo código se despliega como dos insta
 | Letras de cambio | no | sí |
 | Centros de costo, rendiciones y solicitudes de fondos | sí | no |
 | Soporte TI | sí | no |
-| Contenido de portada (feed de LinkedIn, indicador UF, menú del casino, portales RRHH) | sí | no |
+| Feed de LinkedIn en la portada | sí | sí |
+| Contenido de portada (indicador UF, menú del casino, portales RRHH) | sí | no |
 
 Qué existe en cada país lo decide la matriz de `src/config/features.js`; una capacidad apagada también bloquea su ruta y su operación de backend (`requireFeature`). Vacaciones usa las reglas legales de cada país. Logística está en desarrollo: sin permisos asignados no aparece a nadie, y la revisión física de la flota (modelo 3D y captura de daños) está deshabilitada a propósito; para reactivarla ver `docs/REACTIVAR-REVISION-FISICA.md`.
 

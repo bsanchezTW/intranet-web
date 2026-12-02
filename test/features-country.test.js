@@ -52,9 +52,9 @@ describe("config/features — capacidades por país", () => {
     });
   });
 
-  it("Perú no incluye LinkedIn, UF, menú, tickets ni portales RRHH chilenos", () => {
+  it("Perú tiene LinkedIn, pero no UF, menú, tickets ni portales RRHH chilenos", () => {
     withCountry("PE", () => {
-      assert.equal(isFeatureEnabled("linkedinFeed"), false);
+      assert.equal(isFeatureEnabled("linkedinFeed"), true);
       assert.equal(isFeatureEnabled("chileUfIndicator"), false);
       assert.equal(isFeatureEnabled("lunchMenu"), false);
       assert.equal(isFeatureEnabled("claudeAssistant"), true);

@@ -145,9 +145,9 @@ describe("env Perú — contrato de instancia (cPanel / dev:pe)", () => {
     assert.match(storage.url, new RegExp(SHARED_INTRANET_PROJECT_REF));
   });
 
-  it("PE-06: features de Perú no heredan Chile (asistente sí; LinkedIn/UF/menú/tickets no)", () => {
+  it("PE-06: features de Perú no heredan Chile (asistente y LinkedIn sí; UF/menú/tickets no)", () => {
     const features = getFeatures("PE");
-    assert.equal(features.linkedinFeed, false);
+    assert.equal(features.linkedinFeed, true);
     assert.equal(features.chileUfIndicator, false);
     assert.equal(features.lunchMenu, false);
     assert.equal(features.claudeAssistant, true);
