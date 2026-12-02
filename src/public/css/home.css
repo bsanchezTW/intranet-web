@@ -1123,35 +1123,39 @@
   cursor: grabbing;
 }
 
+/* Todos los accesos van en el mismo recuadro blanco con borde, como las
+   miniaturas de Noticias: los logos traen su propio color y no admiten un
+   tinte de fondo, así que los íconos se igualan a ellos y conservan sólo el
+   color del trazo. Así la barra se ve igual en todos los países, mezcle
+   logos e íconos en la proporción que sea. */
 .home-quick__glyph {
   flex: none;
+  box-sizing: border-box;
   width: 30px;
   height: 30px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   font-size: 0.78rem;
   font-weight: 800;
   transition: transform 0.18s ease;
 }
 
-.home-quick__glyph--brand { background: var(--brand-soft); color: var(--brand); }
-.home-quick__glyph--green { background: var(--green-soft); color: var(--green-deep); }
-.home-quick__glyph--sky { background: #e3f4fc; color: #0a7fb5; }
-.home-quick__glyph--mint { background: #e2f5ea; color: #0c7a41; }
-.home-quick__glyph--indigo { background: #e9edfb; color: #3a52b4; }
-.home-quick__glyph--muted { background: var(--surface2); color: var(--muted); }
+.home-quick__glyph--brand { color: var(--brand); }
+.home-quick__glyph--green { color: var(--green-deep); }
+.home-quick__glyph--sky { color: #0a7fb5; }
+.home-quick__glyph--mint { color: #0c7a41; }
+.home-quick__glyph--indigo { color: #3a52b4; }
+.home-quick__glyph--muted { color: var(--muted); }
 
-/* Los logos traen su propio color: van sobre blanco con borde, como las
-   miniaturas de Noticias, en vez de sobre el tinte del acceso. El relleno va
-   dentro de la medida para que no queden más grandes que los íconos. */
+/* El relleno va dentro de la medida para que el logo no quede más grande
+   que los íconos. */
 .home-quick__glyph.home-quick__glyph--logo {
-  box-sizing: border-box;
   padding: 3px;
-  overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
 }
 
 .home-quick__glyph-img {

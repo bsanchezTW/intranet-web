@@ -86,7 +86,7 @@ const ITEMS = Object.freeze({
     href: "/soporte",
     feature: "supportTickets",
     notif: true,
-    glyph: { kind: "text", text: "✚", tone: "muted" },
+    glyph: { kind: "icon", name: "headset", tone: "muted" },
   },
   vacaciones: {
     id: "vacaciones",
