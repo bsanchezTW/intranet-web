@@ -358,3 +358,93 @@ describe("Aviso manual de días vencidos (correo)", () => {
     assert.match(mail.text, /Coordina <b>octubre<\/b>/);
   });
 });
+
+describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => {
+  const { summarizePeriods } = require("../src/services/vacations/vacationBalanceService");
+
+  // Ingresó el 01/04/2026: al 02/12/2026 lleva 8 meses completos → 20 días truncos.
+  const user = { hire_date: "2026-04-01" };
+  const enCurso = {
+    period_start: "2026-04-01",
+    period_end: "2027-03-31",
+    entitled_days: 20,
+    adjusted_days: 0,
+    used_days: 0,
+    historical_used_days: 0,
+    record_met: true,
+    available: 20,
+    protected_block_days_used: 0,
+    flexible_block_days_used: 0,
+  };
+  const today = "2026-12-02";
+  const request = { startDate: "2027-01-04", endDate: "2027-01-13" }; // 10 días
+
+  it("TR-01: apagado, sin el año cumplido no se puede pedir", () => {
+    const r = pe.validateRequest({
+      user,
+      request,
+      availableBalance: 0,
+      existingActiveRequests: [],
+      referenceDate: today,
+      config: {},
+      fifoPeriods: [],
+      fractionAcknowledged: true,
+    });
+    assert.equal(r.valid, false);
+    assert.match(r.errors[0], /un año de servicio/);
+  });
+
+  it("TR-02: encendido, se piden días del trunco hasta lo devengado", () => {
+    const r = pe.validateRequest({
+      user,
+      request,
+      availableBalance: 20,
+      existingActiveRequests: [],
+      referenceDate: today,
+      config: { allowTruncoPE: true },
+      fifoPeriods: [enCurso],
+      fractionAcknowledged: true,
+    });
+    assert.equal(r.valid, true, r.errors.join(" "));
+    assert.equal(r.days, 10);
+  });
+
+  it("TR-03: encendido, no se puede pedir más que lo devengado", () => {
+    const r = pe.validateRequest({
+      user,
+      request: { startDate: "2027-01-04", endDate: "2027-01-28" }, // 25 días
+      availableBalance: 20,
+      existingActiveRequests: [],
+      referenceDate: today,
+      config: { allowTruncoPE: true },
+      fifoPeriods: [enCurso],
+      fractionAcknowledged: true,
+    });
+    assert.equal(r.valid, false);
+  });
+
+  it("TR-04: el año en curso es pedible solo con el trunco habilitado", () => {
+    assert.equal(pe.isPeriodRequestable({ period: enCurso, referenceDate: today }), false);
+    assert.equal(
+      pe.isPeriodRequestable({ period: enCurso, referenceDate: today, allowTrunco: true }),
+      true,
+    );
+    // Un período que aún no empieza nunca se pide.
+    const futuro = { ...enCurso, period_start: "2027-04-01", period_end: "2028-03-31" };
+    assert.equal(
+      pe.isPeriodRequestable({ period: futuro, referenceDate: today, allowTrunco: true }),
+      false,
+    );
+  });
+
+  it("TR-05: el resumen sigue separando vencidos y trunco, y expone lo adelantable", () => {
+    const s = summarizePeriods({
+      periods: [{ ...enCurso, used_days: 6 }],
+      country: "PE",
+      referenceDate: today,
+    });
+    assert.equal(s.availableDays, 0);
+    assert.equal(s.truncoDays, 20);
+    assert.equal(s.truncoAvailableDays, 14);
+  });
+});

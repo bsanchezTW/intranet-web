@@ -1,11 +1,15 @@
 <link rel="stylesheet" href="/css/vacaciones.css?v=20261015a">
 <%
   const isPeru = country === 'PE';
+  // Perú: RR.HH. habilitó pedir los días truncos (lo devengado del año en curso).
+  const truncoHabilitado = isPeru && Boolean(locals.allowTrunco);
+  const truncoPorAdelantar = truncoHabilitado ? Number(summary.truncoAvailableDays || 0) : 0;
   // El período del que se van a descontar los próximos días: el más antiguo
-  // con saldo. El año en curso no cuenta, todavía se está devengando.
+  // con saldo. El año en curso no cuenta, todavía se está devengando (salvo
+  // que el trunco esté habilitado: entonces es el último en descontarse).
   const peBlockPeriod = isPeru && Array.isArray(periods)
     ? periods
-        .filter((p) => !p.inProgress && p.recordMet !== false && Number(p.available) > 0)
+        .filter((p) => (truncoHabilitado || !p.inProgress) && p.recordMet !== false && Number(p.available) > 0)
         .slice()
         .sort((a, b) => String(a.period_start).localeCompare(String(b.period_start)))[0]
     : null;
@@ -20,7 +24,8 @@
     .filter((p) => !p.overdue && p.enjoyBy)
     .sort((a, b) => String(a.enjoyBy).localeCompare(String(b.enjoyBy)))[0] || null;
   // Sin un año de servicio cumplido no hay días que pedir (art. 10 D.L. 713).
-  const sinDerechoAun = hasHireDate && isPeru && summary.generatedDays === 0;
+  // Con el trunco habilitado y días devengados, sí puede pedir.
+  const sinDerechoAun = hasHireDate && isPeru && summary.generatedDays === 0 && !(truncoPorAdelantar > 0);
   const lista = Array.isArray(requests) ? requests : [];
   const pendientes = lista.filter((r) => r.status === 'pending').length;
   const unidad = dayUnit === 'business' ? 'días hábiles' : 'días';
@@ -74,6 +79,9 @@
         <% } else if (vencidos) { %>
           <%- include('../../partials/icon', { name: 'clock' }) %>
           Son de años de servicio ya cumplidos: debes tomarlos.
+        <% } else if (truncoPorAdelantar > 0) { %>
+          <%- include('../../partials/icon', { name: 'clock' }) %>
+          Puedes pedir hasta <strong><%= truncoPorAdelantar %> día(s)</strong> que ya ganaste en tu año en curso.
         <% } else if (sinDerechoAun) { %>
           Aún no cumples un año de servicio.<% if (locals.nextAccrualFmt) { %> Tus primeros 30 días llegan el <strong><%= nextAccrualFmt %></strong>.<% } %>
         <% } else { %>
@@ -93,7 +101,11 @@
       <% if (isPeru && summary.truncoDays > 0) { %>
         <div>
           <dt>Año en curso</dt>
-          <dd><%= summary.truncoDays %><% if (locals.nextAccrualFmt) { %> <small>se suman el <%= nextAccrualFmt %></small><% } %></dd>
+          <% if (truncoHabilitado) { %>
+            <dd><%= truncoPorAdelantar %> <small>puedes pedirlos ya</small></dd>
+          <% } else { %>
+            <dd><%= summary.truncoDays %><% if (locals.nextAccrualFmt) { %> <small>se suman el <%= nextAccrualFmt %></small><% } %></dd>
+          <% } %>
         </div>
       <% } else if (locals.nextAccrualFmt) { %>
         <div>
@@ -292,7 +304,10 @@
                   </td>
                   <td data-label="Usados"><%= p.totalUsed %></td>
                   <td data-label="Por tomar">
-                    <% if (p.inProgress) { %>
+                    <% if (p.inProgress && truncoHabilitado) { %>
+                      <strong><%= Math.max(0, p.available) %></strong>
+                      <span class="vac-cell-sub">trunco, ya se puede pedir</span>
+                    <% } else if (p.inProgress) { %>
                       <span class="vac-nodata">—</span>
                     <% } else { %>
                       <strong class="<%= p.available > 0 && isPeru ? 'danger' : '' %>"><%= p.available %></strong>
@@ -315,6 +330,10 @@
           <p class="vac-panel-note">
             Tus días no caducan: si no los usas, se acumulan. El período en curso
             todavía se está ganando y se suma a tu saldo cuando cumples el año.
+            <% if (truncoHabilitado) { %>
+              Mientras tanto puedes pedir los días que ya ganaste en él (2,5 por mes
+              completo): se descuentan de ese mismo año.
+            <% } %>
           </p>
         <% } %>
       </div>

@@ -1067,6 +1067,8 @@ CREATE INDEX IF NOT EXISTS idx_vacation_reference_balances_user
 CREATE TABLE IF NOT EXISTS peru.vacation_settings (
   country_code character varying(2) PRIMARY KEY CHECK (country_code IN ('CL', 'PE')),
   history_cutoff_date date,
+  -- RR.HH. habilita pedir días del año en curso (trunco) como adelanto.
+  allow_trunco_requests boolean NOT NULL DEFAULT false,
   updated_by integer REFERENCES peru.users(id) ON DELETE SET NULL,
   updated_at timestamp with time zone NOT NULL DEFAULT now()
 );

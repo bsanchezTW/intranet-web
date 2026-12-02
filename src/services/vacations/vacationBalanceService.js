@@ -294,11 +294,17 @@ function isPeriodClaimable(period, strategy, today) {
   return strategy.isPeriodClaimable({ period, referenceDate: today });
 }
 
+/** ¿Se pueden pedir días de este período? Incluye el trunco si está habilitado. */
+function isPeriodRequestable(period, strategy, today, allowTrunco) {
+  return strategy.isPeriodRequestable({ period, referenceDate: today, allowTrunco });
+}
+
 /**
  * Períodos cuyo saldo se puede pedir, ordenados FIFO (más antiguo primero).
- * En Perú excluye el año en curso: eso es trunco, no días pedibles.
+ * En Perú excluye el año en curso (es trunco, no días pedibles), salvo que
+ * RR.HH. haya habilitado adelantarlo (`allowTrunco`): entonces va al final.
  */
-async function listClaimablePeriodsFifo(userId, client = db) {
+async function listClaimablePeriodsFifo(userId, client = db, { allowTrunco = false } = {}) {
   const today = todayInCountry();
   const strategy = getStrategy(resolveCountryForUser());
   const { rows } = await client.query(
@@ -307,18 +313,18 @@ async function listClaimablePeriodsFifo(userId, client = db) {
      ORDER BY period_start ASC`,
     [userId],
   );
-  return rows.filter((p) => isPeriodClaimable(p, strategy, today));
+  return rows.filter((p) => isPeriodRequestable(p, strategy, today, allowTrunco));
 }
 
 /** Primer período FIFO con saldo disponible (para validación PE). */
-async function getPrimaryPeriodForRequest(userId) {
-  const periods = await listClaimablePeriodsFifo(userId);
+async function getPrimaryPeriodForRequest(userId, opts = {}) {
+  const periods = await listClaimablePeriodsFifo(userId, db, opts);
   return periods.find((p) => periodAvailable(p) > 0.001) || null;
 }
 
 /** Saldo disponible total (suma de períodos exigibles). */
-async function getAvailableBalance(userId) {
-  const periods = await listClaimablePeriodsFifo(userId);
+async function getAvailableBalance(userId, opts = {}) {
+  const periods = await listClaimablePeriodsFifo(userId, db, opts);
   return periods.reduce((sum, p) => sum + periodAvailable(p), 0);
 }
 
@@ -404,6 +410,8 @@ function summarizePeriods({ periods, country, referenceDate }) {
     generatedDays: round2(entitled),
     /** Proporcional del año en curso: liquidación, no días pedibles. */
     truncoDays: round2(trunco),
+    /** Lo que queda del trunco sin usar (lo que se puede adelantar si RR.HH. lo habilita). */
+    truncoAvailableDays: round2(Math.max(0, truncoAvailable)),
     /** Días gozados antes de la intranet (Excel de RR.HH.). */
     historicalUsedDays: round2(historicalUsed),
     /** Días gozados a través de la intranet (solicitudes aprobadas). */
@@ -442,7 +450,7 @@ function round2(n) {
  * Para PE actualiza contadores de bloques protegido/flexible.
  * @returns {{ firstPeriodId: number|null, allocations: Array<{periodId,days,protectedDelta,flexibleDelta}> }}
  */
-async function consumeDaysFifo(client, userId, days, countryCode) {
+async function consumeDaysFifo(client, userId, days, countryCode, { allowTrunco = false } = {}) {
   let remaining = Number(days);
   let firstPeriodId = null;
   const allocations = [];
@@ -456,7 +464,9 @@ async function consumeDaysFifo(client, userId, days, countryCode) {
      FOR UPDATE`,
     [userId],
   );
-  const periods = allPeriods.filter((p) => isPeriodClaimable(p, strategy, today));
+  const periods = allPeriods.filter((p) =>
+    isPeriodRequestable(p, strategy, today, allowTrunco),
+  );
 
   for (const p of periods) {
     if (remaining <= 0.001) break;

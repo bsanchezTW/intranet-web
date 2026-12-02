@@ -63,6 +63,18 @@ class BaseVacationStrategy {
   }
 
   /**
+   * ¿Se pueden pedir días de este período en una solicitud?
+   *
+   * Igual que isPeriodClaimable, salvo que el país permita adelantar el
+   * trunco (`allowTrunco`, lo habilita RR.HH.). Los saldos y reportes legales
+   * siguen usando isPeriodClaimable: un adelanto no convierte el trunco en
+   * días vencidos.
+   */
+  isPeriodRequestable({ period, referenceDate } = {}) {
+    return this.isPeriodClaimable({ period, referenceDate });
+  }
+
+  /**
    * Último día para gozar los días de un período sin incumplir la ley.
    * No es caducidad: el saldo sigue vivo. null = el país no lo controla.
    */

@@ -4,6 +4,7 @@ const { getStrategy, resolveCountryForUser } = require("./VacationEngine");
 const { getCurrentCountry } = require("../../config/country");
 const balanceService = require("./vacationBalanceService");
 const holidayService = require("./holidayService");
+const settingsService = require("./vacationSettingsService");
 const {
   VACATION_STATUS,
   VACATION_ACTIVE_STATUSES,
@@ -60,8 +61,10 @@ async function noticeHolidaysFor(country, start) {
   return holidayService.getHolidaySet(country, today, start);
 }
 
-function vacationConfigForValidation() {
+function vacationConfigForValidation({ allowTrunco = false } = {}) {
   return {
+    // Perú: RR.HH. habilitó pedir días truncos del año en curso.
+    allowTruncoPE: Boolean(allowTrunco),
     minNoticeDaysCL: VACATION_CONFIG.minNoticeDaysCL,
     minNoticeDaysPE: VACATION_CONFIG.minNoticeDaysPE,
     minLongFractionCL: VACATION_CONFIG.minLongFractionCL,
@@ -98,11 +101,12 @@ async function createRequest({
   // El historial previo a la intranet se reimputa solo si dejó de cuadrar
   // (p. ej. tras un aniversario que amplía el derecho). Cuesta dos SUM.
   await balanceService.ensureHistoryImputed(userId);
-  const availableBalance = await balanceService.getAvailableBalance(userId);
+  const allowTrunco = country === "PE" && (await settingsService.allowsTruncoRequests());
+  const availableBalance = await balanceService.getAvailableBalance(userId, { allowTrunco });
   const existingActiveRequests = await getActiveRequests(userId);
   const fifoPeriods =
     country === "PE"
-      ? (await balanceService.listClaimablePeriodsFifo(userId)).map((p) => ({
+      ? (await balanceService.listClaimablePeriodsFifo(userId, undefined, { allowTrunco })).map((p) => ({
           ...p,
           available: balanceService.periodAvailable(p),
         }))
@@ -126,7 +130,7 @@ async function createRequest({
     availableBalance,
     existingActiveRequests,
     referenceDate: todayInCountry(),
-    config: vacationConfigForValidation(),
+    config: vacationConfigForValidation({ allowTrunco }),
     allowPast,
     primaryPeriod,
     fifoPeriods,
@@ -268,11 +272,17 @@ async function approveRequest({ requestId, reviewerId, notes }) {
     }
 
     const days = requestDays(request);
+    // Si RR.HH. habilitó el trunco, la aprobación también puede descontar del
+    // año en curso. Si lo apagó después de crearse la solicitud, ya no: la
+    // aprobación falla por saldo insuficiente y la jefatura la rechaza.
+    const allowTrunco =
+      request.country_code === "PE" && (await settingsService.allowsTruncoRequests());
     const { firstPeriodId, allocations } = await balanceService.consumeDaysFifo(
       client,
       request.user_id,
       days,
       request.country_code,
+      { allowTrunco },
     );
 
     const { rows: updated } = await client.query(
@@ -469,11 +479,12 @@ async function previewRequest({
 
   const country = resolveCountryForUser(user);
   const strategy = getStrategy(country);
-  const availableBalance = await balanceService.getAvailableBalance(userId);
+  const allowTrunco = country === "PE" && (await settingsService.allowsTruncoRequests());
+  const availableBalance = await balanceService.getAvailableBalance(userId, { allowTrunco });
   const existingActiveRequests = await getActiveRequests(userId);
   const fifoPeriods =
     country === "PE"
-      ? (await balanceService.listClaimablePeriodsFifo(userId)).map((p) => ({
+      ? (await balanceService.listClaimablePeriodsFifo(userId, undefined, { allowTrunco })).map((p) => ({
           ...p,
           available: balanceService.periodAvailable(p),
         }))
@@ -497,7 +508,7 @@ async function previewRequest({
     availableBalance,
     existingActiveRequests,
     referenceDate: todayInCountry(),
-    config: vacationConfigForValidation(),
+    config: vacationConfigForValidation({ allowTrunco }),
     primaryPeriod,
     fifoPeriods,
     fractionAcknowledged,

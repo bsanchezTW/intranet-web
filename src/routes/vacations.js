@@ -164,10 +164,11 @@ router.get("/mis-vacaciones", async (req, res) => {
       await balanceService.ensureHistoryImputed(userId);
     }
 
-    const [summary, periods, requests] = await Promise.all([
+    const [summary, periods, requests, allowTrunco] = await Promise.all([
       balanceService.getBalanceSummary(userId),
       balanceService.listPeriods(userId),
       requestService.listForUser(userId),
+      settingsService.allowsTruncoRequests(),
     ]);
 
     const country = resolveCountryForUser(profile);
@@ -185,6 +186,8 @@ router.get("/mis-vacaciones", async (req, res) => {
       dayUnit: strategy.getDayUnit(),
       dayUnitLabel: strategy.getDayUnit() === "business" ? "días hábiles" : "días calendario",
       hasHireDate: Boolean(profile?.hire_date),
+      // Perú: RR.HH. habilitó pedir el trunco del año en curso como adelanto.
+      allowTrunco: country === "PE" && allowTrunco,
       nextAccrualFmt: summary.nextAccrualDate
         ? formatDisplay(summary.nextAccrualDate)
         : null,
@@ -327,6 +330,8 @@ router.get("/gestion/resumen", requireGestion, async (req, res) => {
       cutoffDateFmt: settings.historyCutoffDate
         ? formatDisplay(settings.historyCutoffDate)
         : null,
+      isPeru: settings.countryCode === "PE",
+      allowTruncoRequests: settings.allowTruncoRequests,
       search,
       puede: {
         exportar: Boolean(req.perms && req.perms.can(P.EXPORTAR)),
@@ -389,6 +394,34 @@ router.post("/gestion/corte", exige(P.CONFIGURAR), async (req, res) => {
   } catch (err) {
     console.error("Error guardando fecha de corte:", err);
     return redirectErr(res, backTo, VACATION_MESSAGES.cutoffFailed);
+  }
+});
+
+// Perú: habilita (o deshabilita) pedir días truncos del año en curso.
+router.post("/gestion/trunco", exige(P.CONFIGURAR), async (req, res) => {
+  const backTo = RESUMEN_PATH;
+  try {
+    const enabled = req.body.allow_trunco === "1";
+    const result = await settingsService.setAllowTruncoRequests({
+      enabled,
+      updatedBy: req.session.user.id,
+    });
+    if (!result.ok) return redirectErr(res, backTo, VACATION_MESSAGES.truncoFailed);
+    await logChange(
+      req,
+      enabled
+        ? "habilitó pedir días truncos de vacaciones"
+        : "deshabilitó pedir días truncos de vacaciones",
+      backTo,
+    );
+    return redirectOk(
+      res,
+      backTo,
+      enabled ? VACATION_MESSAGES.truncoEnabled : VACATION_MESSAGES.truncoDisabled,
+    );
+  } catch (err) {
+    console.error("Error guardando opción de días truncos:", err);
+    return redirectErr(res, backTo, VACATION_MESSAGES.truncoFailed);
   }
 });
 

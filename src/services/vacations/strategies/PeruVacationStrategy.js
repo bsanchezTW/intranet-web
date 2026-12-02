@@ -77,6 +77,20 @@ class PeruVacationStrategy extends BaseVacationStrategy {
   }
 
   /**
+   * Con el trunco habilitado por RR.HH., también el año en curso: sus días
+   * devengados (proporcional por mes completo) se piden como adelanto. Los
+   * días que se consuman quedan en el mismo período, así que al cumplirse el
+   * año se descuentan de sus 30.
+   */
+  isPeriodRequestable({ period, referenceDate, allowTrunco = false } = {}) {
+    if (this.isPeriodClaimable({ period, referenceDate })) return true;
+    if (!allowTrunco) return false;
+    const start = toDateOnly(period?.period_start);
+    const today = toDateOnly(referenceDate);
+    return Boolean(start && today && start <= today);
+  }
+
+  /**
    * Plazo para gozar el descanso: dentro del año siguiente a aquel en que se
    * generó el derecho (art. 23 D.L. 713). El derecho nace al terminar el
    * período, así que el plazo vence un año después de period_end.
@@ -380,8 +394,10 @@ class PeruVacationStrategy extends BaseVacationStrategy {
 
     // Art. 10 D.L. 713: el descanso se gana al cumplir un año de servicios.
     // El proporcional del año en curso es trunco (liquidación), no días
-    // pedibles, así que sin el año cumplido no hay solicitud posible.
-    if (user && user.hire_date && !this.isEligible({
+    // pedibles, así que sin el año cumplido no hay solicitud posible...
+    // salvo que RR.HH. haya habilitado adelantar el trunco: entonces el tope
+    // es el saldo (que ya incluye lo devengado del año en curso).
+    if (!config.allowTruncoPE && user && user.hire_date && !this.isEligible({
       hireDate: user.hire_date,
       referenceDate: today,
     })) {

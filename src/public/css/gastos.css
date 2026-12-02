@@ -1076,9 +1076,19 @@
   color: var(--color-text-muted);
 }
 
+/* modal.css deja .campo-form sin margen porque los modales separan sus campos
+   con la grilla .campos-grid. Aquí se apilan sueltos (Asunto, Lugar y período,
+   Descripción), así que la sección pone la separación entre filas; sin esto
+   quedaban pegados uno debajo del otro. */
+.gasto-seccion > .campo-form,
+.gasto-seccion > .gasto-grid-2 {
+  margin-bottom: 16px;
+}
+
 /* Sólo hijos directos: un campo que es el último de su fila en .gasto-grid-2
    no es el último de la sección y debe conservar su margen. */
 .gasto-seccion > .campo-form:last-child,
+.gasto-seccion > .gasto-grid-2:last-child,
 .gasto-seccion > .gasto-grid-2:last-child > .campo-form,
 .gasto-seccion > .gasto-items__pie {
   margin-bottom: 0;
@@ -1130,10 +1140,27 @@
   font-size: 0.9rem;
 }
 
+/* En el modal, «Período» y «Centro de costo» llevan la misma etiqueta que el
+   resto de los campos (modal.css): antes se veían en otro tamaño y estilo. */
+.modal-content .gasto-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.modal-content .gasto-label .required-mark {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* El espacio entre filas sirve cuando la grilla pasa a una columna (móvil). */
 .gasto-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
+  gap: 16px;
 }
 
 /* Resumen del solicitante: dato y etiqueta, sin cajas de formulario. */

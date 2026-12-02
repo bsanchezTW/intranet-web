@@ -162,7 +162,7 @@ router.get("/", async (req, res) => {
       ...VIEW_HELPERS,
       // procesos.css: las tarjetas de "Nueva solicitud" y el aviso de
       // requisitos son las de Procesos y Documentos.
-      extraCss: ["/css/procesos.css?v=20260916m", "/css/gastos.css?v=20261006a"],
+      extraCss: ["/css/procesos.css?v=20260916m", "/css/gastos.css?v=20261202a"],
       extraJs: formulario
         ? ["/js/gastos-lista.js?v=20260915i", "/js/gastos-form.js?v=20261013b"]
         : ["/js/gastos-lista.js?v=20260915i"],
@@ -440,7 +440,7 @@ router.get("/gestion", requireRevisor, async (req, res) => {
       ...flashFrom(req),
       user,
       ...VIEW_HELPERS,
-      extraCss: ["/css/gastos.css?v=20261006a"],
+      extraCss: ["/css/gastos.css?v=20261202a"],
     extraJs: ["/js/gastos-lista.js?v=20260915i"],
     });
   } catch (err) {
@@ -522,7 +522,7 @@ router.get("/:id", async (req, res) => {
       user,
       ...VIEW_HELPERS,
       // procesos.css: las migas de navegación son las de Procesos.
-      extraCss: ["/css/procesos.css?v=20260916m", "/css/gastos.css?v=20261006a"],
+      extraCss: ["/css/procesos.css?v=20260916m", "/css/gastos.css?v=20261202a"],
     });
   } catch (err) {
     console.error("[Gastos] Error abriendo el detalle:", err);
