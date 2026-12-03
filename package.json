@@ -24,7 +24,10 @@
     "word-extractor": "^1.0.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "esbuild": "^0.25.12",
+    "nodemon": "^3.1.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "name": "intranet-transworld",
   "version": "2.1.1",
@@ -38,6 +41,9 @@
     "dev:cl": "node scripts/dev.js --country=CL --port=3000",
     "dev:pe": "node scripts/dev.js --country=PE --port=3001",
     "start": "node src/app.js",
+    "build": "node scripts/compilar.js",
+    "build:watch": "node scripts/compilar.js --watch",
+    "build:check": "node scripts/compilar.js --check",
     "test": "node --test test/**/*.test.js",
     "test:pe": "node --test test/env-peru.test.js",
     "demo:pe": "node scripts/demo-vacaciones.js --country=PE --sembrar",

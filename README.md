@@ -34,6 +34,7 @@ Los permisos se conceden por módulo desde Gestión de permisos (catálogo en `s
 |------|------------|
 | Runtime | Node.js 22+ (CommonJS) |
 | Servidor | Express 5, EJS |
+| Componentes interactivos | React 19, compilado con esbuild (sólo el formulario de gastos por ahora) |
 | Base de datos | PostgreSQL |
 | Archivos | Almacenamiento privado de objetos |
 | Correo | Proveedor transaccional |
@@ -55,6 +56,8 @@ El lanzador fija `COUNTRY`, el puerto y la configuración propia del país. Ning
 | `npm run dev:cl` / `dev:pe` | Instancia del país |
 | `npm start` | Arranca con el `.env` de la raíz |
 | `npm test` | Suite de pruebas |
+| `npm run build` | Compila los componentes React de `src/client` |
+| `npm run build:watch` | Recompila al guardar (desarrollo; antes de commitear, `npm run build`) |
 | `npm run demo:pe` / `demo:pe:estado` / `demo:pe:limpiar` | Datos ficticios para probar vacaciones de Perú |
 | `npm run email-listener` | Ingreso opcional de tickets por correo |
 | `node scripts/migrar.js --pais CL` | Aplica las migraciones pendientes antes de desplegar |

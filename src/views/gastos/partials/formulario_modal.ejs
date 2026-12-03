@@ -1,351 +1,72 @@
 <%
   /*
     Modal del formulario de gastos (rendición y solicitud de fondos).
-    Un solo modal para los dos tipos: lo propio de cada uno lleva data-solo y
-    gastos-form.js lo muestra u oculta al abrir. También retoma borradores.
+    El formulario es un componente React (src/client/gastos), compilado en
+    /js/compilado/gastos-form.js. Aquí sólo van el overlay, el panel vacío
+    donde se monta y los datos que necesita, ya formateados por el servidor.
+    Sin JS los enlaces de «Nueva solicitud» siguen yendo a /gastos/nueva/*.
   */
   const f = formulario;
   const reqF = requisitos;
   const centros = reqF.centros || [];
-  // Con un solo centro no hay decisión que tomar: se muestra como dato.
-  const centroUnico = centros.length === 1 ? centros[0] : null;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const moneda = countryConfig.currency;
   const nombre = usuario.nombre || usuario.first_name || '—';
   const documento = formatNationalId(reqF.documento) || '—';
-  const moneda = countryConfig.currency;
-  const obligatorio = '<span class="required-mark">*</span>';
+  const icono = (name) => include('../../partials/icon', { name });
+
+  const datosFormulario = {
+    hoy: new Date().toISOString().slice(0, 10),
+    maxMb: f.maxAdjuntoMb,
+    maxDiasHospedaje: f.maxDiasHospedaje,
+    moneda: { simbolo: moneda.symbol, decimales: moneda.decimals },
+    // El cliente toma el símbolo y su posición de este molde.
+    molde: formatMoney(0),
+    solicitante: {
+      nombre,
+      documentoLabel: reqF.documentoLabel,
+      documento,
+      area: reqF.area.area_name,
+      jefatura: reqF.manager ? reqF.manager.name : 'Un administrador',
+      email: usuario.email || '—',
+    },
+    centros: centros.map((c) => ({ id: String(c.id), code: c.code, name: c.name })),
+    // Fondos aprobados sin rendición activa: lo que se puede rendir ahora.
+    fondos: f.fondosPorRendir.map((fd) => ({
+      id: String(fd.id),
+      monto: Number(fd.total_amount) || 0,
+      montoTexto: formatMoney(fd.total_amount),
+      titulo: fd.title,
+      centro: fd.cost_center_id ? String(fd.cost_center_id) : '',
+      destino: fd.destination || '',
+      desde: fd.period_start || '',
+      hasta: fd.period_end || '',
+    })),
+    categorias: {
+      grupos: f.categoriaGrupos.map((g) => ({
+        label: g.label,
+        opciones: g.codes.map((c) => ({ value: c, label: expenseCategoryLabel(c) })),
+      })),
+      ocultas: (f.categoriasOcultas || []).map((c) => ({ value: c, label: expenseCategoryLabel(c) })),
+    },
+    banco: f.bancos.length ? {
+      bancoEstado: f.bancoEstadoCode,
+      cuentaRut: f.cuentaRut || '',
+      bancos: f.bancos.map((b) => ({ code: b.code, name: b.name })),
+      tipos: f.tiposCuenta.map((t) => ({ value: t, label: bankAccountTypeLabel(t) })),
+      cuentas: f.cuentasGuardadas.map((c) => ({
+        bank_code: c.bank_code,
+        bank_name: c.bank_name,
+        account_type: c.account_type,
+        account_number: c.account_number,
+        tipoLabel: bankAccountTypeLabel(c.account_type),
+      })),
+    } : null,
+    iconos: { paperclip: icono('paperclip'), uploadCloud: icono('upload-cloud'), trash: icono('trash') },
+  };
 %>
 
 <div id="modalGasto" class="modal-overlay gasto-modal" role="dialog" aria-modal="true"
      aria-labelledby="modalGastoTitulo" aria-hidden="true" data-dismiss="false">
-  <div class="modal-content modal-content--xl gasto-modal__panel">
-    <%# Sin data-modal-close: el cierre pregunta si hay cambios sin guardar. %>
-    <button type="button" class="modal-close" data-gasto-cerrar aria-label="Cerrar">&times;</button>
-
-    <div class="modal-head">
-      <h2 class="modal-title" id="modalGastoTitulo">Rendición de gastos</h2>
-      <p class="modal-subtitle gasto-modal__estado" id="modalGastoEstado" aria-live="polite"></p>
-    </div>
-
-    <form class="gasto-form" id="formGasto" novalidate
-          data-max-mb="<%= f.maxAdjuntoMb %>"
-          data-decimales="<%= moneda.decimals %>"
-          data-hoy="<%= hoy %>">
-
-      <div class="modal-body gasto-modal__body">
-
-        <%# 0. Fondo que se rinde (sólo rendiciones y sólo si hay fondos por rendir).
-            Relación 1:1: cada fondo aprobado se rinde en una rendición. Sin
-            fondos por rendir no se pregunta: la rendición es un reembolso. %>
-        <% if (f.fondosPorRendir.length) { %>
-        <section class="gasto-seccion" id="seccionFondo" data-solo="rendicion" aria-labelledby="secFondo">
-          <h3 class="gasto-seccion__titulo" id="secFondo">¿Qué vas a rendir? <%- obligatorio %></h3>
-          <div class="gasto-cuentas" role="radiogroup" aria-labelledby="secFondo">
-            <% f.fondosPorRendir.forEach(fd => { %>
-              <label class="gasto-cuenta gasto-cuenta__opcion gasto-fondo">
-                <input type="radio" name="fund_request_id" value="<%= fd.id %>"
-                       data-monto="<%= fd.total_amount %>"
-                       data-centro="<%= fd.cost_center_id || '' %>"
-                       data-destino="<%= fd.destination || '' %>"
-                       data-desde="<%= fd.period_start || '' %>"
-                       data-hasta="<%= fd.period_end || '' %>">
-                <span class="gasto-cuenta__texto">
-                  <strong>#<%= fd.id %> · <%= formatMoney(fd.total_amount) %></strong>
-                  <span><%= fd.title %></span>
-                </span>
-              </label>
-            <% }) %>
-            <label class="gasto-cuenta gasto-cuenta--nueva">
-              <input type="radio" name="fund_request_id" value="reembolso">
-              <span class="gasto-cuenta__texto">
-                <strong>Sin fondo</strong>
-                <span>Reembolso de lo que pagaste</span>
-              </span>
-            </label>
-          </div>
-          <p class="gasto-fondo-aviso" id="avisoFondo" hidden>
-            El fondo de este borrador ya no está por rendir. Elige otro o marca «Sin fondo».
-          </p>
-        </section>
-        <% } %>
-
-        <%# 1. Solicitante: datos de la ficha, sólo lectura. %>
-        <section class="gasto-ficha" aria-labelledby="secSolicitante">
-          <h3 class="gasto-ficha__titulo" id="secSolicitante">Solicitante</h3>
-          <dl class="gasto-resumen">
-            <div><dt>Nombre</dt><dd><%= nombre %></dd></div>
-            <div><dt><%= reqF.documentoLabel %></dt><dd><%= documento %></dd></div>
-            <div><dt>Área</dt><dd><%= reqF.area.area_name %></dd></div>
-            <div><dt>Jefatura</dt><dd><%= reqF.manager ? reqF.manager.name : 'Un administrador' %></dd></div>
-            <% if (centroUnico) { %>
-              <div><dt>Centro de costo</dt><dd><%= centroUnico.code %> · <%= centroUnico.name %></dd></div>
-            <% } %>
-          </dl>
-          <% if (centroUnico) { %>
-            <input type="hidden" id="centroCostoValor" value="<%= centroUnico.id %>">
-          <% } else { %>
-            <div class="gasto-centros-campo">
-              <span class="gasto-label" id="labelCentro">Centro de costo <%- obligatorio %></span>
-              <div class="gasto-centros" role="radiogroup" aria-labelledby="labelCentro">
-                <% centros.forEach(c => { %>
-                  <label class="gasto-centro">
-                    <input type="radio" name="cost_center_id" value="<%= c.id %>">
-                    <span class="gasto-centro__texto">
-                      <strong><%= c.code %></strong>
-                      <span><%= c.name %></span>
-                    </span>
-                  </label>
-                <% }) %>
-              </div>
-            </div>
-          <% } %>
-        </section>
-
-        <%# 2. Solicitud. En fondos el período es el viaje (obligatorio al
-            enviar). En un reembolso sigue siendo opcional. %>
-        <section class="gasto-seccion" aria-labelledby="secSolicitud">
-          <h3 class="gasto-seccion__titulo" id="secSolicitud">Solicitud</h3>
-
-          <div class="campo-form">
-            <label for="titulo">Asunto <%- obligatorio %></label>
-            <input type="text" id="titulo" maxlength="200"
-                   data-placeholder-rendicion="Ej: Compra de disco SSD para notebook"
-                   data-placeholder-fondos="Ej: Compra de insumos de bodega">
-          </div>
-
-          <div class="gasto-grid-2">
-            <div class="campo-form">
-              <label for="destino">Lugar de destino</label>
-              <input type="text" id="destino" maxlength="150" placeholder="Ej: Antofagasta">
-            </div>
-            <div class="campo-form">
-              <span class="gasto-label" id="labelPeriodo">
-                <span data-solo="fondos">Período del viaje <%- obligatorio %></span>
-                <span data-solo="rendicion">Período de gastos</span>
-              </span>
-              <div class="gasto-periodo" role="group" aria-labelledby="labelPeriodo">
-                <input type="date" id="periodoDesde" aria-label="Desde">
-                <span aria-hidden="true">a</span>
-                <input type="date" id="periodoHasta" aria-label="Hasta">
-              </div>
-            </div>
-          </div>
-
-          <div class="campo-form">
-            <label for="descripcion">Descripción</label>
-            <textarea id="descripcion" maxlength="4000" rows="2"></textarea>
-          </div>
-        </section>
-
-        <%# 3. Desglose %>
-        <section class="gasto-seccion" aria-labelledby="secDesglose">
-          <h3 class="gasto-seccion__titulo" id="secDesglose">Desglose <%- obligatorio %></h3>
-
-          <div class="gasto-items" id="gastoItems" role="group" aria-labelledby="secDesglose">
-            <div class="gasto-items__head" aria-hidden="true">
-              <span>Fecha</span>
-              <span>Categoría</span>
-              <span>Detalle</span>
-              <span>Monto</span>
-              <span></span>
-            </div>
-            <!-- Las filas las genera gastos-form.js a partir de esta plantilla. -->
-          </div>
-
-          <template id="plantillaFila">
-            <div class="gasto-item-fila">
-              <div data-col="date">
-                <label class="sr-only">Fecha</label>
-                <input type="date" data-campo="item_date">
-              </div>
-              <div data-col="category">
-                <label class="sr-only">Categoría</label>
-                <select data-campo="category">
-                  <option value="">Categoría…</option>
-                  <% f.categoriaGrupos.forEach(g => { %>
-                    <optgroup label="<%= g.label %>">
-                      <% g.codes.forEach(c => { %>
-                        <option value="<%= c %>"><%= expenseCategoryLabel(c) %></option>
-                      <% }) %>
-                    </optgroup>
-                  <% }) %>
-                  <% (f.categoriasOcultas || []).forEach(c => { %>
-                    <option value="<%= c %>" hidden><%= expenseCategoryLabel(c) %></option>
-                  <% }) %>
-                </select>
-              </div>
-              <div data-col="detail">
-                <label class="sr-only">Detalle</label>
-                <input type="text" data-campo="detail" maxlength="300" placeholder="Ej: Disco SSD 1 TB">
-              </div>
-              <div data-col="amount" class="gasto-monto">
-                <label class="sr-only">Monto</label>
-                <span class="gasto-monto__simbolo" aria-hidden="true"><%= moneda.symbol %></span>
-                <input type="text" data-campo="amount" inputmode="<%= moneda.decimals ? 'decimal' : 'numeric' %>" placeholder="0">
-              </div>
-              <button type="button" class="gasto-item-fila__quitar" data-quitar-fila
-                      aria-label="Quitar esta línea">&times;</button>
-
-              <div class="gasto-item-extra" data-extra hidden>
-                <div class="gasto-item-extra__linea" data-extra-combustible hidden>
-                  <div class="campo-form">
-                    <label>km/L</label>
-                    <input type="text" data-campo="yield_km_l" inputmode="decimal" placeholder="12,5">
-                  </div>
-                  <div class="campo-form">
-                    <label>Distancia</label>
-                    <input type="text" data-campo="distance_km" inputmode="decimal" placeholder="530 km">
-                  </div>
-                  <div class="campo-form">
-                    <label>Precio/L</label>
-                    <input type="text" data-campo="price_per_liter" inputmode="<%= moneda.decimals ? 'decimal' : 'numeric' %>" placeholder="1.349">
-                  </div>
-                </div>
-                <div class="gasto-item-extra__linea gasto-item-extra__linea--dias" data-extra-hospedaje hidden>
-                  <div class="campo-form">
-                    <label>Días</label>
-                    <input type="number" data-campo="days" min="1" max="<%= f.maxDiasHospedaje %>" step="1"
-                           inputmode="numeric" placeholder="3">
-                  </div>
-                </div>
-              </div>
-
-              <div class="gasto-item-adjuntos" data-col="attachments" data-solo="rendicion">
-                <ul class="gasto-item-adjuntos__lista" data-adjuntos-lista></ul>
-                <button type="button" class="gasto-item-adjuntos__boton" data-adjuntar
-                        title="Máx. <%= f.maxAdjuntoMb %> MB por archivo">
-                  <span class="gasto-item-adjuntos__icono" aria-hidden="true"><%- include('../../partials/icon', { name: 'paperclip' }) %></span>
-                  <span data-adjuntar-texto>Adjuntar comprobante</span>
-                  <span class="required-mark">*</span>
-                </button>
-              </div>
-            </div>
-          </template>
-
-          <div class="gasto-items__pie">
-            <button type="button" class="gasto-btn-secundario" id="btnAgregarFila">+ Agregar línea</button>
-            <%# Pie de la planilla. El saldo lo calcula el cliente; el servidor lo deriva. %>
-            <dl class="gasto-montos">
-              <div class="gasto-montos__total">
-                <dt>Total gastos</dt>
-                <dd><strong id="totalCalculado"><%= formatMoney(0) %></strong></dd>
-              </div>
-              <%# El asignado lo pone el sistema (monto del fondo elegido); no se escribe. %>
-              <div data-solo="rendicion">
-                <dt>Fondo asignado</dt>
-                <dd id="fondoAsignadoValor">Sin fondo</dd>
-              </div>
-              <div class="gasto-montos__saldo" data-solo="rendicion">
-                <dt id="saldoEtiqueta">Sin saldo</dt>
-                <dd id="saldoValor" aria-live="polite"><%= formatMoney(0) %></dd>
-              </div>
-            </dl>
-          </div>
-        </section>
-
-        <%# 4. Comprobantes de la solicitud de fondos (opcionales). En una
-            rendición cada línea del desglose lleva el suyo. %>
-        <input type="file" id="adjuntoInput" multiple hidden>
-        <section class="gasto-seccion" aria-labelledby="secComprobantes" data-solo="fondos">
-          <h3 class="gasto-seccion__titulo" id="secComprobantes">Comprobantes</h3>
-
-          <%# El input queda fuera de la zona: su click programático burbujearía
-              hasta el listener de la zona y volvería a abrir el selector. %>
-          <div class="gasto-dropzone" id="dropzone">
-            <span class="gasto-dropzone__icono" aria-hidden="true"><%- include('../../partials/icon', { name: 'upload-cloud' }) %></span>
-            <p id="dropzoneTexto">
-              Arrastra tus archivos aquí o
-              <button type="button" class="gasto-dropzone__boton">elige archivos</button>
-            </p>
-            <span class="gasto-dropzone__nota">Máx. <%= f.maxAdjuntoMb %> MB por archivo</span>
-          </div>
-          <ul class="gasto-adjuntos" id="listaAdjuntos"></ul>
-        </section>
-
-        <%# 5. Transferencia: sólo cuentas propias. El número de la CuentaRUT lo
-            vuelve a calcular el servidor a partir del RUT. %>
-        <% if (f.bancos.length) { %>
-        <section class="gasto-ficha" id="datosBancarios" aria-labelledby="secBanco"
-                 data-banco-estado="<%= f.bancoEstadoCode %>"
-                 data-cuenta-rut="<%= f.cuentaRut || '' %>">
-          <h3 class="gasto-ficha__titulo" id="secBanco">Transferencia</h3>
-          <p class="gasto-titular">
-            A nombre de <strong><%= nombre %></strong> · <%= documento %> · <%= usuario.email || '—' %>
-          </p>
-
-          <% if (f.cuentasGuardadas.length) { %>
-          <div class="gasto-cuentas" id="cuentasGuardadas" role="radiogroup" aria-label="Cuenta de destino">
-            <% f.cuentasGuardadas.forEach((c, i) => { %>
-              <div class="gasto-cuenta" data-cuenta>
-                <label class="gasto-cuenta__opcion">
-                  <input type="radio" name="cuentaDestino" value="guardada"
-                         data-bank="<%= c.bank_code %>"
-                         data-type="<%= c.account_type %>"
-                         data-number="<%= c.account_number %>"
-                         <%= i === 0 ? 'checked' : '' %>>
-                  <span class="gasto-cuenta__texto">
-                    <strong><%= c.bank_name %></strong>
-                    <span><%= bankAccountTypeLabel(c.account_type) %> · <%= c.account_number %></span>
-                  </span>
-                </label>
-                <button type="button" class="gasto-cuenta__eliminar" data-eliminar-cuenta
-                        title="Eliminar cuenta guardada"
-                        aria-label="Eliminar cuenta <%= c.bank_name %> <%= c.account_number %>">
-                  <%- include('../../partials/icon', { name: 'trash' }) %>
-                </button>
-              </div>
-            <% }) %>
-            <label class="gasto-cuenta gasto-cuenta--nueva">
-              <input type="radio" name="cuentaDestino" value="nueva">
-              <span class="gasto-cuenta__texto"><strong>+ Otra cuenta</strong></span>
-            </label>
-          </div>
-          <% } %>
-
-          <div id="cuentaNueva">
-            <div class="gasto-banco__campos">
-              <div class="campo-form">
-                <label for="bancoCodigo">Banco <%- obligatorio %></label>
-                <select id="bancoCodigo">
-                  <option value="">Elige…</option>
-                  <% f.bancos.forEach(b => { %>
-                    <option value="<%= b.code %>"><%= b.name %></option>
-                  <% }) %>
-                </select>
-              </div>
-              <div class="campo-form">
-                <label for="bancoTipo">Tipo de cuenta <%- obligatorio %></label>
-                <select id="bancoTipo">
-                  <option value="">Elige…</option>
-                  <% f.tiposCuenta.forEach(t => { %>
-                    <option value="<%= t %>"><%= bankAccountTypeLabel(t) %></option>
-                  <% }) %>
-                </select>
-              </div>
-              <div class="campo-form">
-                <label for="bancoNumero">Número de cuenta <%- obligatorio %></label>
-                <input type="text" id="bancoNumero" inputmode="numeric" maxlength="24" autocomplete="off">
-                <span class="campo-form__ayuda" id="bancoNumeroAyuda" hidden>Tu RUT sin dígito verificador.</span>
-              </div>
-            </div>
-            <label class="gasto-banco__guardar">
-              <input type="checkbox" id="guardarCuenta" checked>
-              <span>Guardar para próximas solicitudes</span>
-            </label>
-          </div>
-        </section>
-        <% } %>
-
-      </div>
-
-      <div class="modal-foot gasto-modal__foot">
-        <div class="gasto-form-error" id="formError" role="alert"></div>
-        <div class="modal-foot__start">
-          <button type="button" class="btn-peligro-suave" id="btnEliminarBorrador" hidden>Eliminar borrador</button>
-        </div>
-        <button type="button" class="btn-secundario" id="btnGuardarBorrador">Guardar borrador</button>
-        <button type="submit" class="btn-primario" id="btnEnviar">Enviar solicitud</button>
-      </div>
-    </form>
-  </div>
+  <div class="modal-content modal-content--xl gasto-modal__panel"></div>
 </div>
+<script type="application/json" id="datosFormularioGasto"><%- JSON.stringify(datosFormulario).replace(/</g, '\\u003c') %></script>
