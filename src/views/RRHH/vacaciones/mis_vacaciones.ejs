@@ -1,12 +1,12 @@
 <link rel="stylesheet" href="/css/vacaciones.css?v=20261015a">
 <%
   const isPeru = country === 'PE';
-  // Perú: RR.HH. habilitó pedir los días truncos (lo devengado del año en curso).
+  // Perú: lo devengado del año en curso (2,5 por mes completo) se puede pedir
+  // como adelanto, también antes de cumplir el primer año.
   const truncoHabilitado = isPeru && Boolean(locals.allowTrunco);
   const truncoPorAdelantar = truncoHabilitado ? Number(summary.truncoAvailableDays || 0) : 0;
   // El período del que se van a descontar los próximos días: el más antiguo
-  // con saldo. El año en curso no cuenta, todavía se está devengando (salvo
-  // que el trunco esté habilitado: entonces es el último en descontarse).
+  // con saldo. Con el adelanto, el año en curso es el último en descontarse.
   const peBlockPeriod = isPeru && Array.isArray(periods)
     ? periods
         .filter((p) => (truncoHabilitado || !p.inProgress) && p.recordMet !== false && Number(p.available) > 0)
@@ -23,8 +23,8 @@
   const proximoPlazo = periodosPendientes
     .filter((p) => !p.overdue && p.enjoyBy)
     .sort((a, b) => String(a.enjoyBy).localeCompare(String(b.enjoyBy)))[0] || null;
-  // Sin un año de servicio cumplido no hay días que pedir (art. 10 D.L. 713).
-  // Con el trunco habilitado y días devengados, sí puede pedir.
+  // Sin años cumplidos ni días devengados por adelantar, todavía no hay nada
+  // que pedir (p. ej. el primer mes, o si ya adelantó todo lo devengado).
   const sinDerechoAun = hasHireDate && isPeru && summary.generatedDays === 0 && !(truncoPorAdelantar > 0);
   const lista = Array.isArray(requests) ? requests : [];
   const pendientes = lista.filter((r) => r.status === 'pending').length;
@@ -82,6 +82,8 @@
         <% } else if (truncoPorAdelantar > 0) { %>
           <%- include('../../partials/icon', { name: 'clock' }) %>
           Puedes pedir hasta <strong><%= truncoPorAdelantar %> día(s)</strong> que ya ganaste en tu año en curso.
+        <% } else if (sinDerechoAun && truncoHabilitado) { %>
+          Todavía no tienes días para pedir: ganas 2,5 por cada mes completo de servicio.
         <% } else if (sinDerechoAun) { %>
           Aún no cumples un año de servicio.<% if (locals.nextAccrualFmt) { %> Tus primeros 30 días llegan el <strong><%= nextAccrualFmt %></strong>.<% } %>
         <% } else { %>
@@ -102,7 +104,7 @@
         <div>
           <dt>Año en curso</dt>
           <% if (truncoHabilitado) { %>
-            <dd><%= truncoPorAdelantar %> <small>puedes pedirlos ya</small></dd>
+            <dd><%= truncoPorAdelantar %> <small><%= truncoPorAdelantar > 0 ? 'puedes pedirlos ya' : 'ya los pediste' %></small></dd>
           <% } else { %>
             <dd><%= summary.truncoDays %><% if (locals.nextAccrualFmt) { %> <small>se suman el <%= nextAccrualFmt %></small><% } %></dd>
           <% } %>
@@ -306,7 +308,7 @@
                   <td data-label="Por tomar">
                     <% if (p.inProgress && truncoHabilitado) { %>
                       <strong><%= Math.max(0, p.available) %></strong>
-                      <span class="vac-cell-sub">trunco, ya se puede pedir</span>
+                      <% if (p.available > 0) { %><span class="vac-cell-sub">trunco, ya se puede pedir</span><% } %>
                     <% } else if (p.inProgress) { %>
                       <span class="vac-nodata">—</span>
                     <% } else { %>

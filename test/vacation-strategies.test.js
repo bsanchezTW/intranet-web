@@ -359,7 +359,7 @@ describe("Aviso manual de días vencidos (correo)", () => {
   });
 });
 
-describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => {
+describe("PeruVacationStrategy — adelanto de lo devengado en el año en curso", () => {
   const { summarizePeriods } = require("../src/services/vacations/vacationBalanceService");
 
   // Ingresó el 01/04/2026: al 02/12/2026 lleva 8 meses completos → 20 días truncos.
@@ -379,7 +379,7 @@ describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => 
   const today = "2026-12-02";
   const request = { startDate: "2027-01-04", endDate: "2027-01-13" }; // 10 días
 
-  it("TR-01: apagado, sin el año cumplido no se puede pedir", () => {
+  it("TR-01: sin el adelanto (regla legal), sin el año cumplido no se puede pedir", () => {
     const r = pe.validateRequest({
       user,
       request,
@@ -394,7 +394,7 @@ describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => 
     assert.match(r.errors[0], /un año de servicio/);
   });
 
-  it("TR-02: encendido, se piden días del trunco hasta lo devengado", () => {
+  it("TR-02: con el adelanto, se piden días del año en curso hasta lo devengado", () => {
     const r = pe.validateRequest({
       user,
       request,
@@ -409,7 +409,7 @@ describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => 
     assert.equal(r.days, 10);
   });
 
-  it("TR-03: encendido, no se puede pedir más que lo devengado", () => {
+  it("TR-03: con el adelanto, no se puede pedir más que lo devengado", () => {
     const r = pe.validateRequest({
       user,
       request: { startDate: "2027-01-04", endDate: "2027-01-28" }, // 25 días
@@ -423,7 +423,7 @@ describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => 
     assert.equal(r.valid, false);
   });
 
-  it("TR-04: el año en curso es pedible solo con el trunco habilitado", () => {
+  it("TR-04: el año en curso es pedible solo con el adelanto", () => {
     assert.equal(pe.isPeriodRequestable({ period: enCurso, referenceDate: today }), false);
     assert.equal(
       pe.isPeriodRequestable({ period: enCurso, referenceDate: today, allowTrunco: true }),
@@ -446,5 +446,10 @@ describe("PeruVacationStrategy — días truncos habilitados por RR.HH.", () => 
     assert.equal(s.availableDays, 0);
     assert.equal(s.truncoDays, 20);
     assert.equal(s.truncoAvailableDays, 14);
+  });
+
+  it("TR-06: Perú siempre deja adelantar el año en curso; Chile no", () => {
+    assert.equal(pe.allowsCurrentYearAdvance(), true);
+    assert.equal(cl.allowsCurrentYearAdvance(), false);
   });
 });

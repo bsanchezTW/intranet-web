@@ -4,7 +4,6 @@ const { getStrategy, resolveCountryForUser } = require("./VacationEngine");
 const { getCurrentCountry } = require("../../config/country");
 const balanceService = require("./vacationBalanceService");
 const holidayService = require("./holidayService");
-const settingsService = require("./vacationSettingsService");
 const {
   VACATION_STATUS,
   VACATION_ACTIVE_STATUSES,
@@ -63,7 +62,7 @@ async function noticeHolidaysFor(country, start) {
 
 function vacationConfigForValidation({ allowTrunco = false } = {}) {
   return {
-    // Perú: RR.HH. habilitó pedir días truncos del año en curso.
+    // Perú: se puede pedir lo devengado del año en curso (adelanto).
     allowTruncoPE: Boolean(allowTrunco),
     minNoticeDaysCL: VACATION_CONFIG.minNoticeDaysCL,
     minNoticeDaysPE: VACATION_CONFIG.minNoticeDaysPE,
@@ -101,7 +100,7 @@ async function createRequest({
   // El historial previo a la intranet se reimputa solo si dejó de cuadrar
   // (p. ej. tras un aniversario que amplía el derecho). Cuesta dos SUM.
   await balanceService.ensureHistoryImputed(userId);
-  const allowTrunco = country === "PE" && (await settingsService.allowsTruncoRequests());
+  const allowTrunco = strategy.allowsCurrentYearAdvance();
   const availableBalance = await balanceService.getAvailableBalance(userId, { allowTrunco });
   const existingActiveRequests = await getActiveRequests(userId);
   const fifoPeriods =
@@ -272,11 +271,9 @@ async function approveRequest({ requestId, reviewerId, notes }) {
     }
 
     const days = requestDays(request);
-    // Si RR.HH. habilitó el trunco, la aprobación también puede descontar del
-    // año en curso. Si lo apagó después de crearse la solicitud, ya no: la
-    // aprobación falla por saldo insuficiente y la jefatura la rechaza.
-    const allowTrunco =
-      request.country_code === "PE" && (await settingsService.allowsTruncoRequests());
+    // Donde el país deja adelantar el año en curso (Perú), la aprobación
+    // también descuenta de él, al final, después de los años cumplidos.
+    const allowTrunco = getStrategy(request.country_code).allowsCurrentYearAdvance();
     const { firstPeriodId, allocations } = await balanceService.consumeDaysFifo(
       client,
       request.user_id,
@@ -479,7 +476,7 @@ async function previewRequest({
 
   const country = resolveCountryForUser(user);
   const strategy = getStrategy(country);
-  const allowTrunco = country === "PE" && (await settingsService.allowsTruncoRequests());
+  const allowTrunco = strategy.allowsCurrentYearAdvance();
   const availableBalance = await balanceService.getAvailableBalance(userId, { allowTrunco });
   const existingActiveRequests = await getActiveRequests(userId);
   const fifoPeriods =

@@ -212,9 +212,6 @@ const VACATION_MESSAGES = {
   cutoffSaved: "Fecha de corte actualizada.",
   cutoffInvalid: "Indica una fecha de corte válida.",
   cutoffFailed: "No se pudo guardar la fecha de corte. Inténtalo de nuevo.",
-  truncoEnabled: "Listo: ya se pueden pedir días truncos del año en curso.",
-  truncoDisabled: "Listo: los días truncos ya no se pueden pedir; solo los de años cumplidos.",
-  truncoFailed: "No se pudo guardar la opción de días truncos. Inténtalo de nuevo.",
   exportFailed: "No se pudo generar el archivo. Inténtalo de nuevo.",
   loadReportFailed: "No pudimos cargar el resumen. Inténtalo de nuevo.",
 };

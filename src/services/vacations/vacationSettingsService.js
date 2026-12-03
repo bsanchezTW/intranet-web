@@ -10,9 +10,9 @@ const { toDateOnly } = require("../../utils/vacationDateUtils");
  *   para todo el país —no por trabajador— para que la regla "antes del corte
  *   es historial, después es solicitud" se pueda explicar y auditar en una
  *   frase.
- * - Días truncos (solo Perú): si está encendido, el colaborador puede pedir
- *   los días que ya devengó en el año en curso, como adelanto, sin esperar a
- *   cumplir el año de servicio.
+ *
+ * Pedir lo devengado del año en curso no es un parámetro: es regla del país
+ * (strategy.allowsCurrentYearAdvance; en Perú, siempre).
  */
 
 async function getSettings() {
@@ -25,7 +25,6 @@ async function getSettings() {
   return {
     countryCode: country,
     historyCutoffDate: row ? toDateOnly(row.history_cutoff_date) : null,
-    allowTruncoRequests: country === "PE" && Boolean(row && row.allow_trunco_requests),
     updatedBy: row ? row.updated_by : null,
     updatedAt: row ? row.updated_at : null,
   };
@@ -34,11 +33,6 @@ async function getSettings() {
 /** Fecha de corte vigente, o null si RR.HH. todavía no la fijó. */
 async function getCutoffDate() {
   return (await getSettings()).historyCutoffDate;
-}
-
-/** ¿Se pueden pedir días truncos (año en curso) como adelanto? Solo Perú. */
-async function allowsTruncoRequests() {
-  return (await getSettings()).allowTruncoRequests;
 }
 
 async function setCutoffDate({ cutoffDate, updatedBy }) {
@@ -58,27 +52,8 @@ async function setCutoffDate({ cutoffDate, updatedBy }) {
   return { ok: true, historyCutoffDate: value };
 }
 
-async function setAllowTruncoRequests({ enabled, updatedBy }) {
-  const country = getCurrentCountry();
-  if (country !== "PE") return { ok: false };
-  const value = Boolean(enabled);
-
-  await db.query(
-    `INSERT INTO vacation_settings (country_code, allow_trunco_requests, updated_by, updated_at)
-     VALUES ($1, $2, $3, NOW())
-     ON CONFLICT (country_code) DO UPDATE SET
-       allow_trunco_requests = EXCLUDED.allow_trunco_requests,
-       updated_by = EXCLUDED.updated_by,
-       updated_at = NOW()`,
-    [country, value, updatedBy || null],
-  );
-  return { ok: true, allowTruncoRequests: value };
-}
-
 module.exports = {
   getSettings,
   getCutoffDate,
-  allowsTruncoRequests,
   setCutoffDate,
-  setAllowTruncoRequests,
 };

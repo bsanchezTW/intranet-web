@@ -77,10 +77,19 @@ class PeruVacationStrategy extends BaseVacationStrategy {
   }
 
   /**
-   * Con el trunco habilitado por RR.HH., también el año en curso: sus días
-   * devengados (proporcional por mes completo) se piden como adelanto. Los
-   * días que se consuman quedan en el mismo período, así que al cumplirse el
-   * año se descuentan de sus 30.
+   * En Perú se puede pedir lo ya devengado del año en curso (2,5 días por
+   * mes completo), también antes de cumplir el primer año de servicio. Es
+   * decisión de la empresa, no de la ley (art. 10 D.L. 713 exige el año
+   * cumplido): por eso es un adelanto y los saldos legales no lo cuentan.
+   */
+  allowsCurrentYearAdvance() {
+    return true;
+  }
+
+  /**
+   * Con el adelanto (`allowTrunco`), también el año en curso: sus días
+   * devengados se piden como adelanto. Los días que se consuman quedan en el
+   * mismo período, así que al cumplirse el año se descuentan de sus 30.
    */
   isPeriodRequestable({ period, referenceDate, allowTrunco = false } = {}) {
     if (this.isPeriodClaimable({ period, referenceDate })) return true;
@@ -395,8 +404,9 @@ class PeruVacationStrategy extends BaseVacationStrategy {
     // Art. 10 D.L. 713: el descanso se gana al cumplir un año de servicios.
     // El proporcional del año en curso es trunco (liquidación), no días
     // pedibles, así que sin el año cumplido no hay solicitud posible...
-    // salvo que RR.HH. haya habilitado adelantar el trunco: entonces el tope
-    // es el saldo (que ya incluye lo devengado del año en curso).
+    // salvo con el adelanto del año en curso (allowsCurrentYearAdvance, que
+    // llega como config.allowTruncoPE): entonces el tope es el saldo, que ya
+    // incluye lo devengado del año en curso.
     if (!config.allowTruncoPE && user && user.hire_date && !this.isEligible({
       hireDate: user.hire_date,
       referenceDate: today,

@@ -63,12 +63,20 @@ class BaseVacationStrategy {
   }
 
   /**
+   * ¿El país deja pedir, como adelanto, lo ya devengado del año de servicio
+   * en curso? Por defecto no: sólo se piden años cumplidos.
+   */
+  allowsCurrentYearAdvance() {
+    return false;
+  }
+
+  /**
    * ¿Se pueden pedir días de este período en una solicitud?
    *
-   * Igual que isPeriodClaimable, salvo que el país permita adelantar el
-   * trunco (`allowTrunco`, lo habilita RR.HH.). Los saldos y reportes legales
-   * siguen usando isPeriodClaimable: un adelanto no convierte el trunco en
-   * días vencidos.
+   * Igual que isPeriodClaimable, salvo que el país permita adelantar el año
+   * en curso (`allowTrunco` = allowsCurrentYearAdvance()). Los saldos y
+   * reportes legales siguen usando isPeriodClaimable: un adelanto no
+   * convierte el trunco en días vencidos.
    */
   isPeriodRequestable({ period, referenceDate } = {}) {
     return this.isPeriodClaimable({ period, referenceDate });

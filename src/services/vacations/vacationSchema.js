@@ -252,11 +252,6 @@ const DDL_STATEMENTS = [
     updated_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
-  // Perú: RR.HH. puede habilitar que se pidan días del año en curso (trunco)
-  // como adelanto, sin esperar a cumplir el año. Apagado por defecto: la regla
-  // general del art. 10 D.L. 713 es que el descanso se gana con el año cumplido.
-  `ALTER TABLE vacation_settings ADD COLUMN IF NOT EXISTS allow_trunco_requests BOOLEAN NOT NULL DEFAULT FALSE`,
-
   // --- Perú: los días no gozados ya no caducan ------------------------------
   // El motor nació con expires_at = fin de período + 365. RRHH lleva el saldo
   // acumulado sin caducidad (D.L. 713: el derecho no se extingue, la mora

@@ -287,40 +287,4 @@
       <% } %>
     </p>
   </div>
-
-  <% if (typeof isPeru !== 'undefined' && isPeru) { %>
-    <%# Perú: adelantar el trunco. Por ley el descanso se gana con el año
-        cumplido; esto deja pedir lo ya devengado del año en curso. %>
-    <div class="vac-panel">
-      <div class="vac-panel-head">Días truncos</div>
-      <form class="vac-form vac-form-inline" method="POST" action="/RRHH/vacaciones/gestion/trunco"<% if (typeof puede !== 'undefined' && !puede.configurar) { %> hidden<% } %>>
-        <input type="hidden" name="allow_trunco" value="<%= allowTruncoRequests ? '0' : '1' %>">
-        <div class="campo vac-form-inline__grow">
-          <span class="vac-badge <%= allowTruncoRequests ? 'vac-badge-approved' : 'vac-badge-progress' %>">
-            <%= allowTruncoRequests ? 'Habilitado' : 'Deshabilitado' %>
-          </span>
-        </div>
-        <button type="submit" class="vac-btn <%= allowTruncoRequests ? 'vac-btn-cancel' : 'vac-btn-primary' %>"
-                data-confirm="<%= allowTruncoRequests
-                  ? 'Los colaboradores volverán a poder pedir solo los días de años de servicio cumplidos. Las solicitudes pendientes que usen días truncos no se podrán aprobar.'
-                  : 'Los colaboradores podrán pedir los días que ya devengaron en su año en curso, aunque no hayan cumplido el año de servicio.' %>"
-                data-confirm-title="<%= allowTruncoRequests ? '¿Deshabilitar días truncos?' : '¿Habilitar días truncos?' %>"
-                data-confirm-accept="<%= allowTruncoRequests ? 'Deshabilitar' : 'Habilitar' %>"
-                data-confirm-cancel="Volver">
-          <%= allowTruncoRequests ? 'Deshabilitar' : 'Habilitar' %>
-        </button>
-      </form>
-      <p class="vac-panel-note">
-        <% if (allowTruncoRequests) { %>
-          Los colaboradores pueden pedir los días que ya devengaron en su año en curso
-          (2,5 por mes completo), sin esperar a cumplir el año. Se descuentan primero los
-          días de años cumplidos y al final los truncos.
-        <% } else { %>
-          Solo se pueden pedir días de años de servicio cumplidos (art. 10 D.L. 713).
-          Habilítalo para que también se puedan pedir los días truncos del año en curso
-          como adelanto.
-        <% } %>
-      </p>
-    </div>
-  <% } %>
 </div>
