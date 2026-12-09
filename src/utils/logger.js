@@ -135,9 +135,40 @@ function warn(scope, err) {
   write(console.warn, described.scope || scope, described.message);
 }
 
-function error(scope, err) {
+// Destino extra de los errores (services/errorLog: tabla app_errors). Lo
+// registra app.js al arrancar; los scripts y los tests no lo tienen.
+let errorSink = null;
+
+function setErrorSink(fn) {
+  errorSink = typeof fn === "function" ? fn : null;
+}
+
+function sendToSink(scope, described, err, context) {
+  if (!errorSink) return;
+  try {
+    const result = errorSink({
+      level: "error",
+      scope,
+      message: described.message,
+      code: err && typeof err === "object" && err.code != null ? String(err.code) : null,
+      stack: err && typeof err === "object" ? err.stack || null : null,
+      route: context && context.route ? context.route : null,
+    });
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch {
+    // Registrar nunca rompe a quien registra.
+  }
+}
+
+/**
+ * @param {string} scope
+ * @param {unknown} err
+ * @param {{ route?: string }} [context]  p. ej. "POST /login"
+ */
+function error(scope, err, context) {
   const described = describeError(err);
   remember("error", described.scope || scope, described.message);
+  sendToSink(described.scope || scope, described, err, context);
   if (described.kind && rememberBurst(described.kind, described.message)) {
     return;
   }
@@ -162,5 +193,6 @@ module.exports = {
   describeError,
   recentEntries,
   reset,
+  setErrorSink,
   DB_BURST_MS,
 };

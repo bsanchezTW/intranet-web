@@ -17,6 +17,7 @@ const path = require("path");
 const { createReadStream } = require("fs");
 const session = require("express-session");
 const { PgSessionStore } = require("./services/session/pgSessionStore");
+const { createErrorLog } = require("./services/errorLog/errorLogStore");
 const { getCountryDbBinding } = require("./config/supabaseProjects");
 const expressLayouts = require("express-ejs-layouts");
 const db = require("./db");
@@ -715,7 +716,7 @@ app.use((err, req, res, next) => {
     return res.status(413).send(message);
   }
 
-  logger.error("http", err);
+  logger.error("http", err, { route: `${req.method} ${req.originalUrl.split("?")[0]}` });
   if (err?.stack) console.error(err.stack);
   if (res.headersSent) return next(err);
 
@@ -916,7 +917,17 @@ async function runStartupDbTasks() {
   if (inProcessJobsEnabled()) jobRunner.startInterval();
 }
 
+// Errores a la tabla <schema>.app_errors (ver services/errorLog): en el
+// hosting no hay acceso a los logs de Passenger. Sólo con el servidor
+// escuchando, no al cargar app.js en un test.
+const errorLog = createErrorLog({
+  db,
+  schema: getCountryDbBinding(countryConfig.code).schema,
+});
+
 function startBackgroundJobs() {
+  logger.setErrorSink(errorLog.record);
+  errorLog.start();
   startupGate.arm();
   runStartupDbTasks().catch((err) => {
     logger.error("db", err);

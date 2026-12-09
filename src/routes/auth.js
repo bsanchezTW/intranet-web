@@ -474,7 +474,7 @@ router.post("/login", limitByIp("login"), async (req, res) => {
     const redirectUrl = consumeReturnTo(req.session);
     return succeed(redirectUrl);
   } catch (err) {
-    logger.error("auth", err);
+    logger.error("auth", err, { route: "POST /login" });
     if (err && err.stack) console.error(err.stack);
     return fail(500, publicErrorMessage(err, "Error interno del servidor"));
   }

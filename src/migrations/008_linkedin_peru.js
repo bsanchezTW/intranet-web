@@ -45,7 +45,7 @@ module.exports = {
     if (basico[0]) {
       const res = await client.query(
         `INSERT INTO perm_set_items (set_id, permission_key, scope)
-         SELECT $1, $2, NULL
+         SELECT $1::integer, $2::varchar, NULL
           WHERE NOT EXISTS (SELECT 1 FROM perm_set_items WHERE set_id = $1 AND permission_key = $2)`,
         [basico[0].id, VER],
       );
@@ -60,7 +60,7 @@ module.exports = {
     );
     const res = await client.query(
       `INSERT INTO perm_set_items (set_id, permission_key, scope)
-       SELECT $1, $2, NULL
+       SELECT $1::integer, $2::varchar, NULL
         WHERE NOT EXISTS (SELECT 1 FROM perm_set_items WHERE set_id = $1 AND permission_key = $2)`,
       [conexion[0].id, CONFIGURAR],
     );
