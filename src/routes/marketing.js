@@ -7,6 +7,7 @@ const path = require('node:path');
 const db = require('../db');
 const fileStorage = require('../services/fileStorage');
 const eventThumbnails = require('../services/media/eventThumbnails');
+const eventPhotoReduce = require('../services/media/eventPhotoReduce');
 const contentCache = require('../services/storage/contentCache');
 const requirePermission = require('../middlewares/requirePermission');
 const { UPLOAD_LIMITS_BYTES } = require('../config/uploadLimits');
@@ -223,11 +224,28 @@ router.post('/eventos/:slug/fotos/upload', requirePermission('eventos.fotos.subi
       });
     }
 
+    // Las fotos se guardan reducidas (lado mayor 2560 px, JPEG): una foto de
+    // teléfono pasa de 4-10 MB a menos de 1 MB. Si no se puede reducir, se
+    // guarda la original.
+    let fileName = req.file.originalname;
+    if (isImage) {
+      try {
+        const source = await fs.readFile(req.file.path);
+        const reduced = await eventPhotoReduce.reduce(source, fileName);
+        if (reduced) {
+          await fs.writeFile(req.file.path, reduced.buffer);
+          fileName = reduced.fileName;
+        }
+      } catch (reduceErr) {
+        console.warn('[Eventos] No se pudo reducir la foto:', reduceErr.message || reduceErr);
+      }
+    }
+
     const folder = `eventos/${slug}`;
     const result = await fileStorage.saveFileFromPath(
       req.file.path,
       folder,
-      req.file.originalname
+      fileName
     );
 
     if (isImage) {
