@@ -389,11 +389,11 @@ describe("login", () => {
 });
 
 describe("hash de contraseñas", () => {
-  it("un login correcto con hash PBKDF2 antiguo lo cambia por scrypt, y la clave sigue sirviendo", async () => {
+  it("un login correcto con hash PBKDF2 antiguo lo cambia por el formato actual, y la clave sigue sirviendo", async () => {
     seedUser();
     assert.match(users.get(5).password_hash, /^[0-9a-f]{64}$/);
     assert.equal((await browser()("POST", "/login", { ...LOGIN, password: "Clave#Vieja2026" })).status, 302);
-    assert.match(users.get(5).password_hash, /^scrypt\$N=16384,r=8,p=5\$/);
+    assert.match(users.get(5).password_hash, /^pbkdf2-sha256\$i=600000\$/);
     assert.equal(users.get(5).password_salt, null);
     assert.equal((await browser()("POST", "/login", { ...LOGIN, password: "Clave#Vieja2026" })).status, 302);
     assert.equal((await browser()("POST", "/login", { ...LOGIN, password: "otra" })).status, 401);
@@ -405,11 +405,11 @@ describe("hash de contraseñas", () => {
     assert.equal(users.get(5).password_hash, antes);
   });
 
-  it("la contraseña creada con el enlace ya nace en scrypt", async () => {
+  it("la contraseña creada con el enlace ya nace en el formato actual", async () => {
     seedUser();
     await browser()("POST", "/forgot-password", LOGIN);
     await browser()("POST", "/reset-password", { reset_token: tokenFromMail(mails[0]), ...NUEVA });
-    assert.match(users.get(5).password_hash, /^scrypt\$/);
+    assert.match(users.get(5).password_hash, /^pbkdf2-sha256\$/);
   });
 });
 
