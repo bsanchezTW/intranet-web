@@ -26,7 +26,12 @@ const ultimo = (pais, modulo) => changes.get(pais + ':' + modulo) || null;
           <% const enAmbos = countryCodes.every(function (c) { return m.countries[c].exists; }); %>
           <% const todosVisibles = countryCodes.every(function (c) { return !m.countries[c].exists || m.countries[c].visible; }); %>
           <tr id="m-<%= m.module %>">
-            <td data-label="Módulo"><strong><%= m.label %></strong></td>
+            <td data-label="Módulo">
+              <strong><%= m.label %></strong>
+              <% if (m.module === 'eventos') { %>
+                <span class="perm-muted perm-visib__cambio">Oculto, tampoco sirve fotos (ni en el inicio) y la galería de eventos.transworld.cl queda vacía para ese país.</span>
+              <% } %>
+            </td>
             <% countryCodes.forEach(function (c) { %>
               <% const est = m.countries[c]; const cambio = ultimo(c, m.module); %>
               <td data-label="<%= countryName(c) %>">

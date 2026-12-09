@@ -80,6 +80,30 @@ describe("moduleVisibility", () => {
     assert.equal(visibility.isFeatureVisible("vacations", "CL"), false);
   });
 
+  it("con «Eventos y galería» oculto, sus fotos y miniaturas no se sirven en ese país", () => {
+    assert.equal(visibility.isEventMediaHidden("eventos/connect/foto.jpg", "CL"), false, "visible: se sirve");
+    visibility.setRows([{ country_code: "CL", module: "eventos", visible: false }]);
+    assert.equal(visibility.isEventMediaHidden("eventos/connect/foto.jpg", "CL"), true);
+    assert.equal(visibility.isEventMediaHidden("eventos/connect/thumbs/foto.jpg", "CL"), true);
+    assert.equal(visibility.isEventMediaHidden("/eventos/connect/video.mp4", "CL"), true);
+    assert.equal(visibility.isEventMediaHidden("eventos/connect/foto.jpg", "PE"), false, "solo en el país oculto");
+    assert.equal(visibility.isEventMediaHidden("noticias/foto.jpg", "CL"), false, "lo demás sigue igual");
+    assert.equal(visibility.isEventMediaHidden("eventos/", "CL"), false);
+  });
+
+  it("el inicio saca la galería de eventos si el módulo está oculto", async () => {
+    const ejs = require("ejs");
+    const fs = require("node:fs");
+    const vista = fs.readFileSync(path.join(__dirname, "../src/views/home.ejs"), "utf8");
+    const inicio = vista.indexOf("<!-- Galería Transworld");
+    const fin = vista.indexOf("</section>", inicio) + "</section>".length;
+    const bloque = vista.slice(inicio, vista.indexOf("<% } %>", fin) + "<% } %>".length);
+    const render = (hiddenModules) =>
+      ejs.render(`<% const imagenesGaleria = []; %>${bloque}`, { hiddenModules, include: () => "" });
+    assert.match(render(new Set()), /id="home-gallery-title"/);
+    assert.doesNotMatch(render(new Set(["eventos"])), /home-gallery/);
+  });
+
   it("la matriz dice dónde existe cada módulo", () => {
     const fila = visibility.visibilityMatrix().find((m) => m.module === "letras");
     assert.deepEqual(fila.countries.CL, { exists: false, visible: false });

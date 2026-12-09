@@ -2,6 +2,7 @@ const axios = require("axios");
 const db = require("../db");
 const qs = require("querystring");
 const fileStorage = require("./fileStorage");
+const storage = require("./storage/storageService");
 const logger = require("../utils/logger");
 
 const linkedInHttp = axios.create({ timeout: 15000 });
@@ -264,29 +265,45 @@ function postImageKey(enlaceUrl) {
   );
 }
 
-async function persistImageToStorage(imageUrl, enlaceUrl) {
+/** Ruta fija de la imagen de un post: una por post, nunca una copia nueva por ronda. */
+function postImagePath(enlaceUrl, imageUrl) {
+  const ext = String(imageUrl || "").toLowerCase().includes(".png") ? ".png" : ".jpg";
+  return `${LINKEDIN_IMAGES_FOLDER}/${postImageKey(enlaceUrl)}${ext}`;
+}
+
+async function downloadImage(imageUrl) {
+  const response = await axios.get(imageUrl, {
+    responseType: "arraybuffer",
+    timeout: 30000,
+    headers: { "User-Agent": "Transworld-Intranet/1.0" },
+  });
+  return Buffer.from(response.data);
+}
+
+/**
+ * Copia la imagen de LinkedIn al Storage, siempre en la misma ruta por post
+ * (upsert). Antes cada ronda la subía con un nombre nuevo y sin borrar la
+ * anterior: miles de copias de las mismas tres imágenes (~100 MB al día).
+ */
+async function persistImageToStorage(imageUrl, enlaceUrl, deps = {}) {
   if (isStoredImageUrl(imageUrl)) return imageUrl;
   if (!imageUrl || imageUrl === FALLBACK_IMAGE) return FALLBACK_IMAGE;
   if (!isLegacyExternalImageUrl(imageUrl)) {
     return String(imageUrl).startsWith("/") ? imageUrl : FALLBACK_IMAGE;
   }
 
+  const download = deps.download || downloadImage;
+  const upload = deps.upload || ((buffer, relativePath, options) => storage.uploadFile(buffer, relativePath, options));
   try {
-    const response = await axios.get(imageUrl, {
-      responseType: "arraybuffer",
-      timeout: 30000,
-      headers: { "User-Agent": "Transworld-Intranet/1.0" },
-    });
-    const buffer = Buffer.from(response.data);
+    const buffer = await download(imageUrl);
     if (!buffer.length) return FALLBACK_IMAGE;
 
-    const ext = imageUrl.toLowerCase().includes(".png") ? ".png" : ".jpg";
-    const saved = await fileStorage.saveFile(
-      buffer,
-      LINKEDIN_IMAGES_FOLDER,
-      `${postImageKey(enlaceUrl)}${ext}`,
-    );
-    return saved.url;
+    const relativePath = postImagePath(enlaceUrl, imageUrl);
+    await upload(buffer, relativePath, {
+      contentType: relativePath.endsWith(".png") ? "image/png" : "image/jpeg",
+      upsert: true,
+    });
+    return fileStorage.getPublicUrl(relativePath);
   } catch (error) {
     logger.warn("linkedin", error);
     return FALLBACK_IMAGE;
@@ -362,12 +379,25 @@ function mergeCachedWithApiText(cached, apiElements) {
   });
 }
 
-async function enrichPostsWithStoredImages(posts) {
+/**
+ * Imagen guardada de cada post. Un post que ya tiene su imagen en el Storage
+ * (mismo enlace en el caché) la reutiliza: no se descarga ni se sube otra vez,
+ * aunque otro post del caché no tenga imagen (p. ej. un video).
+ */
+async function enrichPostsWithStoredImages(posts, cached = [], deps = {}) {
+  const storedByLink = new Map();
+  for (const c of cached) {
+    const link = c.link_url ?? c.enlace_url;
+    const image = c.image_url ?? c.imagen_url;
+    if (link && isStoredImageUrl(image)) storedByLink.set(link, image);
+  }
   const enriched = [];
   for (const post of posts) {
-    const image_url = await persistImageToStorage(
+    const link = post.link_url ?? post.enlace_url;
+    const image_url = storedByLink.get(link) ?? await persistImageToStorage(
       post.image_url ?? post.imagen_url,
-      post.link_url ?? post.enlace_url,
+      link,
+      deps,
     );
     enriched.push(normalizeLinkedInPost({ ...post, image_url }));
   }
@@ -545,9 +575,11 @@ async function getPostsFromDb() {
   try {
     await ensureLinkedInPostsSchema();
     const { rows } = await db.query(
+      // En el orden en que se guardaron (el de LinkedIn): con DESC salían al
+      // revés, la huella nunca coincidía y cada ronda volvía a subir imágenes.
       `SELECT text, image_url, link_url
        FROM linkedin_posts
-       ORDER BY created_at DESC
+       ORDER BY created_at ASC
        LIMIT 3`,
     );
 
@@ -637,7 +669,7 @@ async function fetchPostsFromApi(accessToken) {
     return reused;
   }
 
-  const posts = await enrichPostsWithStoredImages(parsed);
+  const posts = await enrichPostsWithStoredImages(parsed, cached);
   const hasUsableImages = posts.some((post) =>
     isUsableCachedImage(post.image_url),
   );
@@ -731,4 +763,9 @@ module.exports = {
   exchangeCodeForToken,
   getCompanyPosts,
   getPlaceholderPosts,
+  // Para tests y para scripts/limpiar-linkedin-storage.js.
+  LINKEDIN_IMAGES_FOLDER,
+  postImagePath,
+  persistImageToStorage,
+  enrichPostsWithStoredImages,
 };

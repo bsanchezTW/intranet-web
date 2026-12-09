@@ -8,6 +8,10 @@ const db = require("../db");
 const logger = require("../utils/logger");
 const fileStorage = require("../services/fileStorage");
 const { previewUrl } = require("../services/media/eventThumbnails");
+const moduleVisibility = require("../services/permissions/moduleVisibility");
+
+/** Con «Eventos y galería» oculto, el inicio no lista ni muestra fotos de eventos (cuota de Storage). */
+const eventosOcultos = () => moduleVisibility.isModuleHidden("eventos");
 const { getIndicadores } = require("../services/usdService");
 const { getWeather } = require("../services/weatherService");
 const linkedinService = require("../services/linkedinService");
@@ -196,6 +200,11 @@ async function loadEventosCarouselPool() {
 
   eventosCarouselRefreshPromise = (async () => {
     try {
+      if (eventosOcultos()) {
+        cachedEventosPool = [];
+        cachedEventosCarouselAt = Date.now();
+        return;
+      }
       const { rows: eventos } = await db.query(
         `SELECT name, slug
          FROM events
@@ -240,6 +249,7 @@ async function loadEventosCarouselPool() {
 }
 
 async function fetchEventosCarousel() {
+  if (eventosOcultos()) return [];
   const cacheFresh =
     Date.now() - cachedEventosCarouselAt < EVENTOS_CAROUSEL_CACHE_MS;
 
@@ -332,10 +342,12 @@ router.get("/", requirePermission("inicio.acceso"), async (req, res) => {
           .catch(() => []),
         fetchEventosCarousel().catch(() => []),
         fetchNoticiasHome().catch(() => emptyNoticiasHome),
-        db
-          .query(sqlEventosPortada)
-          .then((r) => r.rows)
-          .catch(() => []),
+        eventosOcultos()
+          ? []
+          : db
+              .query(sqlEventosPortada)
+              .then((r) => r.rows)
+              .catch(() => []),
       ]);
 
     const { noticiaDestacada, noticiasLista, mixedFeed } = noticiasHome;

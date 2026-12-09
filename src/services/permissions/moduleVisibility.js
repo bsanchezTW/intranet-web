@@ -89,6 +89,17 @@ function visibleFeatures(country = getCurrentCountry()) {
 }
 
 /**
+ * ¿Es una foto o video de evento (`eventos/<slug>/…`) con «Eventos y galería»
+ * oculto? Entonces /content y /media no lo sirven: apagar el módulo corta las
+ * descargas de Storage, no solo las páginas.
+ */
+function isEventMediaHidden(relativePath, country = getCurrentCountry()) {
+  const clean = String(relativePath || "").replace(/^\/+/, "");
+  if (!clean.startsWith("eventos/") || !clean.slice("eventos/".length).split("/")[0]) return false;
+  return isModuleHidden("eventos", country);
+}
+
+/**
  * Tabla para la pantalla: cada módulo con su estado en cada país.
  *   [{ module, label, canHide, countries: { CL: { exists, visible }, PE: … } }]
  */
@@ -113,5 +124,6 @@ module.exports = {
   hiddenModules,
   isFeatureVisible,
   visibleFeatures,
+  isEventMediaHidden,
   visibilityMatrix,
 };

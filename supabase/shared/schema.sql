@@ -442,6 +442,12 @@ AS $$
   SELECT EXISTS (
     SELECT 1 FROM shared.events e
     WHERE e.slug = p_slug AND e.visible_web AND NOT e.is_private
+      -- «Eventos y galería» oculto en el país del álbum (Gestión de Permisos →
+      -- Visibilidad): la web tampoco lo muestra ni firma sus archivos.
+      AND NOT EXISTS (
+        SELECT 1 FROM shared.module_visibility v
+        WHERE v.module = 'eventos' AND v.country_code = e.country_code AND NOT v.visible
+      )
   );
 $$;
 
@@ -471,11 +477,13 @@ AS $$
         FROM storage.objects o
         WHERE o.bucket_id IN ('intranet-content', 'intranet-content-pe')
           AND left(o.name, char_length('eventos/' || e.slug || '/')) = 'eventos/' || e.slug || '/'
+          -- Solo los archivos del álbum, no las miniaturas de eventos/<slug>/thumbs/.
+          AND strpos(substr(o.name, char_length('eventos/' || e.slug || '/') + 1), '/') = 0
           AND (o.metadata->>'mimetype' LIKE 'image/%' OR o.metadata->>'mimetype' LIKE 'video/%')
       )
     ) AS album
     FROM shared.events e
-    WHERE e.visible_web AND NOT e.is_private
+    WHERE public.galeria_web_album_visible(e.slug)
   ) q;
 $$;
 

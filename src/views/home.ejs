@@ -224,7 +224,8 @@
         </div>
       </section>
 
-      <!-- Galería Transworld -->
+      <!-- Galería Transworld (sale entera si el módulo Eventos y galería está oculto) -->
+      <% if (!(typeof hiddenModules !== 'undefined' && hiddenModules && hiddenModules.has('eventos'))) { %>
       <section class="home-section home-gallery" aria-labelledby="home-gallery-title">
         <div class="home-card__head home-card__head--bare">
           <div>
@@ -287,6 +288,7 @@
           <% } %>
         </div>
       </section>
+      <% } %>
 
     </div>
 
@@ -889,5 +891,5 @@
   })();
 </script>
 <% if (features.homeQuickAccess && quickAccess) { %>
-<script src="/js/home-quick.js?v=20261016a"></script>
+<script src="/js/home-quick.js?v=20261209a"></script>
 <% } %>

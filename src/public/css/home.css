@@ -1191,9 +1191,9 @@
   left: 26px;
 }
 
-/* Si las fichas no caben en una fila (columna angosta, rótulos largos),
-   js/home-quick.js marca la sección como compacta y el rótulo baja bajo el
-   ícono, igual que en el teléfono, en vez de cortar la última ficha. */
+/* Bajo un ancho fijo (el mismo en todos los países, ver js/home-quick.js)
+   la sección pasa a compacta y el rótulo baja bajo el ícono, igual que en el
+   teléfono, en vez de cortar la última ficha. */
 .home-quick-section.is-compact .home-quick {
   gap: 0;
 }

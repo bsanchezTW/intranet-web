@@ -254,6 +254,10 @@ app.use("/media", async (req, res, next) => {
   if (!relativePath || !signedMedia.isPubliclyServable(relativePath)) {
     return res.status(404).send("No encontrado");
   }
+  // «Eventos y galería» oculto: sus fotos no salen de Storage por ningún lado.
+  if (moduleVisibility.isEventMediaHidden(relativePath)) {
+    return res.status(404).send("No encontrado");
+  }
   if (!signedMedia.verify(relativePath, signature)) {
     return res.status(403).send("Firma inválida");
   }
@@ -451,6 +455,13 @@ app.use("/content", async (req, res, next) => {
     return res.status(400).send("Ruta inválida");
   }
   if (!relativePath) return next();
+
+  // «Eventos y galería» oculto (Gestión de Permisos → Visibilidad): sus fotos y
+  // videos no se sirven, ni siquiera desde la caché en disco. Así apagar el
+  // módulo corta de verdad las descargas de Storage.
+  if (moduleVisibility.isEventMediaHidden(relativePath)) {
+    return res.status(404).send("Archivo no encontrado");
+  }
 
   let requestContext;
   try {

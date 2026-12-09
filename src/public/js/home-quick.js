@@ -271,13 +271,23 @@
     }
   });
 
-  // Si los accesos no caben en una fila, pasan al formato compacto (rótulo
-  // bajo el ícono) en vez de quedar cortados. Se mide sin la clase para saber
-  // si vuelven a caber al ensancharse. Editando, la fila ya se parte sola.
+  // Formato compacto (rótulo bajo el ícono) cuando la barra es más angosta que
+  // ROW_MIN_WIDTH. El umbral es fijo y alcanza para los rótulos más largos de
+  // cualquier país: antes se decidía midiendo los rótulos, y como los de Perú
+  // («Organigrama», «Vacaciones») son más largos que los de Chile («Rex+»,
+  // «ACHS»), con el mismo ancho una intranet salía en fila y la otra apilada.
+  // Si aun así no caben (zoom, otra fuente), también pasa a compacto.
+  // Editando, la fila ya se parte sola.
+  // La fila más ancha de hoy (Perú: transworld.pe, Academy, Vacaciones,
+  // Organigrama, Noticias, Galería) mide ~740 px.
+  const ROW_MIN_WIDTH = 760;
   const fit = () => {
     section.classList.remove("is-compact");
     if (editing) return;
-    if (visibleEl.scrollWidth > visibleEl.clientWidth + 1) {
+    if (
+      visibleEl.clientWidth < ROW_MIN_WIDTH ||
+      visibleEl.scrollWidth > visibleEl.clientWidth + 1
+    ) {
       section.classList.add("is-compact");
     }
   };
