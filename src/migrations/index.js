@@ -11,4 +11,5 @@ module.exports = [
   require("./006_users_active"),
   require("./007_route_sheet_view_scope"),
   require("./008_linkedin_peru"),
+  require("./009_lunch_menu_weeks"),
 ];

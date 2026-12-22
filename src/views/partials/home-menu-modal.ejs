@@ -1,0 +1,62 @@
+<%
+/* Modal para cargar el menú del casino: se elige la semana y se llenan sus
+   días. Cada semana es un <fieldset>; sólo el elegido está habilitado, así que
+   es el único que viaja al guardar (home-menu.js).
+   menu: lo que devuelve lunchMenuService.getMenuBoard(). */
+const semanas = menu.editable;
+const variasSemanas = semanas.length > 1;
+%>
+<div id="modalPlatos" class="modal-overlay modal-editar-menu" role="dialog" aria-modal="true" aria-labelledby="modalPlatosTitle" aria-hidden="true">
+  <div class="modal-content modal-content--md">
+    <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">&times;</button>
+    <form action="/platos/editar" method="POST" autocomplete="off" data-menu-form>
+      <header class="modal-head">
+        <h2 id="modalPlatosTitle" class="modal-title"><%= variasSemanas ? '¿Qué deseas actualizar?' : 'Menú de la próxima semana' %></h2>
+        <p class="modal-subtitle"><%= variasSemanas ? 'Elige la semana y escribe el plato de cada día. Puedes dejar días sin definir.' : 'Semana del ' + semanas[0].range + '. Se mostrará desde el lunes.' %></p>
+      </header>
+      <div class="modal-body">
+        <% if (variasSemanas) { %>
+          <div class="menu-semanas" role="radiogroup" aria-labelledby="modalPlatosTitle">
+            <% semanas.forEach(function (semana, i) { %>
+              <label class="menu-semana">
+                <input type="radio" name="semana" value="<%= semana.start %>"<%= i === 0 ? ' checked' : '' %>>
+                <span class="menu-semana__caja">
+                  <span class="menu-semana__titulo"><%= semana.title %></span>
+                  <span class="menu-semana__rango"><%= semana.range %></span>
+                </span>
+              </label>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <input type="hidden" name="semana" value="<%= semanas[0].start %>">
+        <% } %>
+
+        <% semanas.forEach(function (semana, i) { %>
+          <fieldset class="menu-dias" data-menu-semana="<%= semana.start %>" aria-label="<%= semana.title %>"<%= i === 0 ? '' : ' disabled hidden' %>>
+            <% semana.days.forEach(function (dia) { %>
+              <% const idCampo = 'plato_' + semana.start + '_' + dia.number; %>
+              <div class="campo-form menu-dia">
+                <% if (dia.holiday) { %>
+                  <span class="campo-form__label"><%= dia.name %></span>
+                  <p class="menu-dia__feriado">Feriado · <%= dia.holiday %></p>
+                <% } else { %>
+                  <label for="<%= idCampo %>"><%= dia.name %></label>
+                  <input type="text" id="<%= idCampo %>" name="plato_<%= dia.number %>" value="<%= dia.dish %>" maxlength="200" data-menu-plato<%= dia.noLunch ? ' disabled' : '' %>>
+                  <label class="menu-dia__check">
+                    <input type="checkbox" name="sin_almuerzo_<%= dia.number %>" value="1" data-menu-sin-almuerzo<%= dia.noLunch ? ' checked' : '' %>>
+                    <span>Este día no habrá almuerzo</span>
+                  </label>
+                <% } %>
+              </div>
+            <% }); %>
+          </fieldset>
+        <% }); %>
+        <p class="menu-aviso" role="alert" data-menu-aviso hidden>Escribe al menos un plato o marca un día sin almuerzo.</p>
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn-secundario" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn-primario">Guardar menú</button>
+      </footer>
+    </form>
+  </div>
+</div>

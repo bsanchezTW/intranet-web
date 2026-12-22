@@ -45,7 +45,7 @@ const GUIDE_ENTRIES = Object.freeze([
     summary:
       "Panel de inicio con indicadores financieros, clima y noticias recientes.",
     featureNotes: {
-      lunchMenu: "Muestra el menú semanal del casino.",
+      lunchMenu: "Muestra el menú semanal del casino. Quien tiene permiso para editarlo puede cargar el de esta semana o el de la próxima.",
       homeQuickAccess: "Tiene una banda de accesos rápidos. Cada persona puede ocultarlos y cambiar su orden.",
     },
   },

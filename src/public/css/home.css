@@ -471,25 +471,8 @@
   color: var(--muted);
 }
 
-.home-menu__head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.home-menu__badge {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--green-deep);
-  background: var(--green-soft);
-  border: 1px solid var(--corp-green);
-  padding: 3px 8px;
-  border-radius: 6px;
-}
-
 .home-menu__edit {
+  flex: none;
   width: 28px;
   height: 28px;
   padding: 0;
@@ -558,6 +541,227 @@
 
 .home-menu__day--today .home-menu__dish {
   font-weight: 700;
+}
+
+.home-menu__dish--sin,
+.home-menu__day--today .home-menu__dish--sin {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.home-menu__error {
+  margin: 0;
+  padding: 26px 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Velo: sin menú cargado, o fin de semana. Cubre toda la tarjeta. */
+.home-menu--velado {
+  display: grid;
+}
+
+.home-menu--velado > * {
+  grid-area: 1 / 1;
+}
+
+.home-menu__barra {
+  width: 60%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--border2);
+}
+
+.home-menu__day:nth-child(even) .home-menu__barra {
+  width: 45%;
+}
+
+.home-menu__velo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 24px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.home-menu__cara {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.home-menu__velo--feliz .home-menu__cara {
+  color: var(--green-deep);
+}
+
+.home-menu__ojos {
+  transform-origin: 40px 31.5px;
+  animation: menuParpadeo 5s ease-in-out 1.2s infinite;
+}
+
+@keyframes menuParpadeo {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-menu__ojos { animation: none; }
+}
+
+.home-menu__mensaje {
+  margin: 0;
+  max-width: 24ch;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.home-menu__velo .home-menu__sub {
+  margin: -4px 0 0;
+}
+
+.home-menu__cta {
+  margin-top: 4px;
+  padding: 8px 16px;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.home-menu__cta:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+.home-menu__cta:focus-visible,
+.home-menu__edit:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Modal del menú: semana y días */
+.menu-semanas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.menu-semana {
+  position: relative;
+  cursor: pointer;
+}
+
+.menu-semana input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.menu-semana__caja {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.menu-semana:hover .menu-semana__caja { border-color: var(--color-border-strong); }
+
+.menu-semana input:checked + .menu-semana__caja {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.menu-semana input:focus-visible + .menu-semana__caja {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.menu-semana__titulo {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.menu-semana__rango {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.menu-dias {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.menu-dias[hidden] { display: none; }
+
+.menu-dia input[type="text"]:disabled {
+  background: var(--surface2);
+  color: var(--subtle);
+}
+
+.modal-content .campo-form > label.menu-dia__check {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.menu-dia__check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.menu-dia__feriado {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.menu-aviso {
+  margin: 14px 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #b42318;
 }
 
 /* ── Clima ── */

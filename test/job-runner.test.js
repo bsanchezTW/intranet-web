@@ -124,7 +124,7 @@ describe("jobRunner", () => {
 });
 
 describe("tareas de la intranet", () => {
-  it("son las cuatro de antes, con su periodo y su capacidad del país", () => {
+  it("son las esperadas, con su periodo y su capacidad del país", () => {
     const features = new Set(["supportTickets"]);
     const jobs = defaultJobs({ db: { query: async () => ({ rowCount: 0 }) }, isFeatureEnabled: (f) => features.has(f) });
     assert.deepEqual(
@@ -134,6 +134,7 @@ describe("tareas de la intranet", () => {
         ["historial-limpieza", 12, true],
         ["gastos-purga", 12, true],
         ["vacaciones-transiciones", 12, false],
+        ["casino-menu-limpieza", 12, false],
       ],
     );
   });

@@ -22,6 +22,8 @@ const requirePermission = require("../middlewares/requirePermission");
 const requireFeature = require("../middlewares/requireFeature");
 const { getMonogram } = require("../utils/monogram");
 const attachmentModel = require("../services/noticias/attachmentModel");
+const lunchMenu = require("../services/casino/lunchMenuService");
+const { isUserFacingError, publicErrorMessage } = require("../utils/publicError");
 
 const router = express.Router();
 
@@ -334,7 +336,7 @@ router.get("/", requirePermission("inicio.acceso"), async (req, res) => {
     };
 
     // FIX: .catch(() => []) en cada query para que un fallo aislado no rompa todo el home
-    const [resultsMes, eventosRows, noticiasHome, eventosPortadas] =
+    const [resultsMes, eventosRows, noticiasHome, eventosPortadas, menuCasino] =
       await Promise.all([
         db
           .query(sqlMes, [mes])
@@ -348,41 +350,10 @@ router.get("/", requirePermission("inicio.acceso"), async (req, res) => {
               .query(sqlEventosPortada)
               .then((r) => r.rows)
               .catch(() => []),
+        isFeatureEnabled("lunchMenu") ? lunchMenu.getMenuBoard() : null,
       ]);
 
     const { noticiaDestacada, noticiasLista, mixedFeed } = noticiasHome;
-
-    // ==========================================
-    // LÓGICA DEL PLATO DEL DÍA
-    // ==========================================
-    let platoDelDia = "No definido";
-    let platoManana = null;
-    let platosRows = [];
-
-    if (isFeatureEnabled("lunchMenu")) {
-      const d = new Date();
-      let diaActual = d.getDay();
-      if (diaActual === 0 || diaActual === 6) diaActual = 1;
-
-      // FIX: .catch para que si la tabla platos no existe no rompa el home
-      const menuResult = await db
-        .query(
-          "SELECT day_number, dish_name FROM lunch_menu ORDER BY day_number ASC",
-        )
-        .catch(() => ({ rows: [] }));
-      platosRows = menuResult.rows;
-
-      const platoHoy = platosRows.find((p) => p.day_number === diaActual);
-      platoDelDia = platoHoy ? platoHoy.dish_name : "No definido";
-
-      const diaManana = diaActual < 5 ? diaActual + 1 : null;
-      const platoMananaRow = diaManana
-        ? platosRows.find((p) => p.day_number === diaManana)
-        : null;
-      platoManana = diaManana
-        ? (platoMananaRow ? platoMananaRow.dish_name : "No definido")
-        : null;
-    }
 
     let quickPreference = null;
     const userId = req.session.user && req.session.user.id;
@@ -427,9 +398,7 @@ router.get("/", requirePermission("inicio.acceso"), async (req, res) => {
       noticiaDestacada,
       noticiasLista,
       linkedinFeed: isFeatureEnabled("linkedinFeed") ? dataLinkedin : [],
-      platoDelDia,
-      platoManana,
-      menuSemanal: platosRows,
+      menuCasino,
       user: req.session.user,
       showHomeTutorial:
         req.session.user &&
@@ -538,29 +507,21 @@ router.post("/home/tutorial-visto", async (req, res) => {
 // GUARDAR MENÚ SEMANAL
 // ==========================================
 router.post("/platos/editar", requireFeature("lunchMenu"), requirePermission("casino.menu.editar"), async (req, res) => {
-
-  const { plato_1, plato_2, plato_3, plato_4, plato_5 } = req.body;
+  const body = req.body || {};
+  const userId = Number(req.session.user && req.session.user.id);
   try {
-    await db.query("UPDATE lunch_menu SET dish_name = $1 WHERE day_number = 1", [
-      plato_1,
-    ]);
-    await db.query("UPDATE lunch_menu SET dish_name = $1 WHERE day_number = 2", [
-      plato_2,
-    ]);
-    await db.query("UPDATE lunch_menu SET dish_name = $1 WHERE day_number = 3", [
-      plato_3,
-    ]);
-    await db.query("UPDATE lunch_menu SET dish_name = $1 WHERE day_number = 4", [
-      plato_4,
-    ]);
-    await db.query("UPDATE lunch_menu SET dish_name = $1 WHERE day_number = 5", [
-      plato_5,
-    ]);
-
-    res.redirect("/?ok=MenuActualizado");
+    const week = await lunchMenu.saveWeek({
+      weekStart: body.semana,
+      body,
+      // La cuenta de desarrollo no tiene fila en users.
+      userId: userId > 0 ? userId : null,
+    });
+    const aviso = `Menú guardado: semana del ${lunchMenu.weekRange(week.start)}`;
+    res.redirect(`/?ok=${encodeURIComponent(aviso)}`);
   } catch (err) {
-    console.error(err);
-    res.status(500).send("Error actualizando el menú");
+    if (!isUserFacingError(err)) logger.error("casino", err);
+    const aviso = publicErrorMessage(err, "No se pudo guardar el menú");
+    res.redirect(`/?error=${encodeURIComponent(aviso)}`);
   }
 });
 

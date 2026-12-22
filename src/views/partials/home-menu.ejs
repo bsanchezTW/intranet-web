@@ -1,0 +1,63 @@
+<%
+/* Widget del menú semanal del casino (inicio).
+   menu: lo que devuelve lunchMenuService.getMenuBoard().
+   Con menú muestra los platos. Sin menú, o en fin de semana, un velo cubre
+   toda la tarjeta: detrás queda la lista en blanco, sin datos reales. */
+const puedeEditarMenu = can('casino.menu.editar') && menu.editable.length > 0;
+const conVelo = menu.state === 'vacio' || menu.state === 'finde';
+const feliz = menu.state === 'finde';
+%>
+<section class="home-section">
+  <div class="home-card home-menu<%= conVelo ? ' home-menu--velado' : '' %>">
+    <div class="home-menu__fondo"<% if (conVelo) { %> aria-hidden="true"<% } %>>
+      <div class="home-menu__head">
+        <div class="home-menu__head-text">
+          <h2 class="home-menu__title">Menú semanal</h2>
+          <span class="home-menu__sub">Semana del <%= menu.week.range %></span>
+        </div>
+        <% if (puedeEditarMenu && !conVelo) { %>
+          <button type="button" data-accion="IntranetModal.open" data-args='["modalPlatos"]' class="home-menu__edit" title="Editar menú semanal" aria-label="Editar menú semanal"><%- include('icon', { name: 'edit' }) %></button>
+        <% } %>
+      </div>
+      <% if (menu.state === 'error') { %>
+        <p class="home-menu__error">No se pudo cargar el menú. Vuelve a intentarlo en unos minutos.</p>
+      <% } else { %>
+        <ul class="home-menu__list" aria-label="Menú de la semana">
+          <% menu.week.days.forEach(function (dia) { %>
+            <% const hoy = dia.isToday && !conVelo; %>
+            <li class="home-menu__day<%= hoy ? ' home-menu__day--today' : '' %>"<% if (hoy) { %> aria-current="date"<% } %>>
+              <span class="home-menu__label"><%= dia.name %></span>
+              <% if (conVelo) { %>
+                <span class="home-menu__barra"></span>
+              <% } else if (dia.holiday) { %>
+                <span class="home-menu__dish home-menu__dish--sin">Feriado · <%= dia.holiday %></span>
+              <% } else if (dia.noLunch) { %>
+                <span class="home-menu__dish home-menu__dish--sin">No habrá almuerzo</span>
+              <% } else if (dia.dish) { %>
+                <span class="home-menu__dish"><%= dia.dish %></span>
+              <% } else { %>
+                <span class="home-menu__dish home-menu__dish--sin">Sin definir</span>
+              <% } %>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </div>
+
+    <% if (conVelo) { %>
+      <div class="home-menu__velo home-menu__velo--<%= feliz ? 'feliz' : 'triste' %>">
+        <svg class="home-menu__cara" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="40" cy="40" r="36"/>
+          <path class="home-menu__ojos" d="M27 28v7M53 28v7"/>
+          <path d="M41 29v12a3 3 0 0 1-3 3h-1"/>
+          <path d="<%= feliz ? 'M27 52q13 12 26 0' : 'M28 58q12-10 24 0' %>"/>
+        </svg>
+        <h2 class="home-menu__mensaje"><%= feliz ? 'Feliz fin de semana' : 'Nadie ha puesto el menú de esta semana' %></h2>
+        <p class="home-menu__sub"><%= feliz ? 'Estos días comes en tu casa' : 'Semana del ' + menu.week.range %></p>
+        <% if (puedeEditarMenu) { %>
+          <button type="button" class="home-menu__cta" data-accion="IntranetModal.open" data-args='["modalPlatos"]'><%= feliz ? 'Preparar la próxima semana' : 'Poner el menú' %></button>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+</section>

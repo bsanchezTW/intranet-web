@@ -74,10 +74,6 @@
   const destacada = (typeof noticiaDestacada !== 'undefined' && noticiaDestacada) ? noticiaDestacada : null;
   const tieneDestacada = Boolean(destacada);
 
-  const nombresDiasMenu = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-  let diaActualMenu = new Date().getDay();
-  if (diaActualMenu === 0 || diaActualMenu === 6) diaActualMenu = 1;
-
   const imagenesGaleria = (typeof eventosCarousel !== 'undefined' && eventosCarousel)
     ? eventosCarousel
     : [];
@@ -296,32 +292,8 @@
     <div class="home-dash__side">
 
       <!-- Menú semanal (protagonista) -->
-      <% if (features.lunchMenu && can('casino.acceso') && can('casino.menu.ver')) { %>
-      <section class="home-section">
-        <div class="home-card home-menu">
-          <div class="home-menu__head">
-            <div class="home-menu__head-text">
-              <h2 class="home-menu__title">Menú semanal</h2>
-              <span class="home-menu__sub">Casino · <%= (typeof mesNombre !== 'undefined') ? mesNombre : '' %></span>
-            </div>
-            <div class="home-menu__head-actions">
-              <span class="home-menu__badge">HOY</span>
-              <% if (can('casino.menu.editar')) { %>
-                <button type="button" data-accion="IntranetModal.open" data-args='["modalPlatos"]' class="home-menu__edit" title="Editar menú semanal" aria-label="Editar menú semanal"><%- include('partials/icon', { name: 'edit' }) %></button>
-              <% } %>
-            </div>
-          </div>
-          <ul class="home-menu__list" aria-label="Menú de la semana">
-            <% for (let i = 1; i <= 5; i++) { %>
-              <% const platoDia = (typeof menuSemanal !== 'undefined' && menuSemanal) ? menuSemanal.find(p => p.day_number === i) : null; %>
-              <li class="home-menu__day<%= i === diaActualMenu ? ' home-menu__day--today' : '' %>">
-                <span class="home-menu__label"><%= nombresDiasMenu[i - 1] %></span>
-                <span class="home-menu__dish"><%= platoDia && platoDia.dish_name ? platoDia.dish_name : 'No definido' %></span>
-              </li>
-            <% } %>
-          </ul>
-        </div>
-      </section>
+      <% if (features.lunchMenu && menuCasino && can('casino.acceso') && can('casino.menu.ver')) { %>
+        <%- include('partials/home-menu', { menu: menuCasino }) %>
       <% } %>
 
       <!-- Clima -->
@@ -533,57 +505,9 @@
 </div>
 <% } %>
 
-<% if (features.lunchMenu && can('casino.menu.editar')) { %>
-<div id="modalPlatos" class="modal-overlay modal-editar-menu" role="dialog" aria-modal="true" aria-labelledby="modalPlatosTitle" aria-hidden="true">
-  <div class="modal-content modal-content--md">
-    <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">&times;</button>
-    <form action="/platos/editar" method="POST">
-      <header class="modal-head">
-        <h2 id="modalPlatosTitle" class="modal-title">Editar menú semanal</h2>
-        <p class="modal-subtitle">Actualiza el plato del casino para cada día de la semana.</p>
-      </header>
-      <div class="modal-body">
-        <% const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']; %>
-        <% for (let i = 1; i <= 5; i++) { %>
-          <% const platoDia = (typeof menuSemanal !== 'undefined' && menuSemanal) ? menuSemanal.find(p => p.day_number === i) : null; %>
-          <div class="campo-form">
-            <label for="plato_<%= i %>"><%= dias[i - 1] %></label>
-            <input type="text" id="plato_<%= i %>" name="plato_<%= i %>" value="<%= platoDia ? platoDia.dish_name : '' %>" required>
-          </div>
-        <% } %>
-      </div>
-      <footer class="modal-foot">
-        <button type="button" class="btn-secundario" data-modal-close>Cancelar</button>
-        <button type="submit" class="btn-primario">Guardar menú</button>
-      </footer>
-    </form>
-  </div>
-</div>
-<% } %>
-
-<% if (features.lunchMenu) { %>
-<div id="modalVerMenu" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalVerMenuTitle" aria-hidden="true">
-  <div class="modal-content modal-content--sm">
-    <button type="button" class="modal-close" data-modal-close aria-label="Cerrar">&times;</button>
-    <header class="modal-head">
-      <h2 id="modalVerMenuTitle" class="modal-title">Menú de la semana</h2>
-    </header>
-    <div class="modal-body">
-      <div class="modal-list-stack">
-        <% for (let i = 1; i <= 5; i++) { %>
-          <% const pDia = (typeof menuSemanal !== 'undefined' && menuSemanal) ? menuSemanal.find(p => p.day_number === i) : null; %>
-          <div class="modal-list-item">
-            <span class="modal-item-label"><%= nombresDiasMenu[i - 1] %></span>
-            <span class="modal-item-value"><%= pDia && pDia.dish_name ? pDia.dish_name : 'No definido' %></span>
-          </div>
-        <% } %>
-      </div>
-    </div>
-    <footer class="modal-foot">
-      <button type="button" class="btn-primario" data-modal-close>Cerrar</button>
-    </footer>
-  </div>
-</div>
+<% if (features.lunchMenu && menuCasino && menuCasino.editable.length && can('casino.acceso') && can('casino.menu.ver') && can('casino.menu.editar')) { %>
+<%- include('partials/home-menu-modal', { menu: menuCasino }) %>
+<script src="/js/home-menu.js?v=20261222a" defer></script>
 <% } %>
 
 <script nonce="<%= locals.cspNonce %>">

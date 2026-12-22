@@ -3,7 +3,7 @@ const { lockedDdl } = require("../schema/lockedDdl");
 
 /**
  * Tareas programadas (cierre de tickets, limpieza de historial, purga de
- * borradores de gastos, transiciones de vacaciones).
+ * borradores de gastos, transiciones de vacaciones, menús de semanas pasadas).
  *
  * Antes cada proceso web las corría con su setInterval: con varios procesos
  * de Passenger se duplicaban, cada reinicio las disparaba de nuevo y, si
@@ -73,6 +73,15 @@ function defaultJobs({ db, isFeatureEnabled }) {
         const vacations = require("../vacations/vacationRequestService");
         const { inProgress, completed } = await vacations.runDailyStatusTransitions();
         return `${inProgress} en curso, ${completed} completadas`;
+      },
+    },
+    {
+      name: "casino-menu-limpieza",
+      intervalMs: 12 * HOUR,
+      enabled: () => isFeatureEnabled("lunchMenu"),
+      async run() {
+        const { purgePastWeeks } = require("../casino/lunchMenuService");
+        return `eliminados ${await purgePastWeeks({ client: db })} día(s) de menús pasados`;
       },
     },
   ];

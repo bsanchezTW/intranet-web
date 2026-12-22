@@ -147,6 +147,43 @@ describe("integración con Postgres", { skip: !URL_PG && "sin INTEGRATION_PG_URL
     assert.ok(cols.rows.some((r) => r.column_name === "confirm_attempts"));
   });
 
+  it("menú del casino: guarda, reemplaza, lee y limpia por semana", async () => {
+    // Después de las migraciones, que crean lunch_menu_weeks.
+    process.env.COUNTRY = "CL";
+    const { getMenuBoard, saveWeek, purgePastWeeks } = require("../src/services/casino/lunchMenuService");
+    await pool.query(
+      `CREATE TABLE ${SCHEMA}.public_holidays (country_code varchar(2), holiday_date date, name text, is_recurring boolean)`,
+    );
+    await pool.query(`INSERT INTO ${SCHEMA}.public_holidays VALUES ('CL', '2025-12-25', 'Navidad', true)`);
+    const conn = await pool.connect();
+    try {
+      await conn.query(`SET search_path TO ${SCHEMA}`);
+      const martes = new Date("2026-12-22T15:00:00Z");
+      const sabado = new Date("2026-12-26T03:00:00Z");
+      const base = { now: martes, client: conn, userId: 7 };
+      await saveWeek({ ...base, weekStart: "2026-12-21", body: { plato_1: "Pollo", sin_almuerzo_2: "1" } });
+      await saveWeek({ ...base, weekStart: "2026-12-21", body: { plato_1: "Cazuela" }, userId: null });
+      await saveWeek({ ...base, weekStart: "2026-12-28", body: { plato_5: "Lentejas" } });
+
+      const board = await getMenuBoard({ now: martes, client: conn });
+      assert.equal(board.state, "menu");
+      assert.deepEqual(board.week.days.map((d) => d.dish), ["Cazuela", "", "", "", ""]);
+      assert.deepEqual(board.week.days.map((d) => d.noLunch), [false, false, false, false, false]);
+      assert.equal(board.week.days[4].holiday, "Navidad");
+      assert.equal(board.editable[1].days[4].dish, "Lentejas");
+
+      assert.equal(await purgePastWeeks({ now: sabado, client: conn }), 5);
+      assert.equal(await purgePastWeeks({ now: sabado, client: conn }), 0);
+      await assert.rejects(
+        conn.query("INSERT INTO lunch_menu_weeks (week_start, day_number) VALUES ('2026-12-22', 1)"),
+        /check/,
+      );
+    } finally {
+      await conn.query("RESET search_path").catch(() => {});
+      conn.release();
+    }
+  });
+
   it("cupo del asistente: el ON CONFLICT con tope es atómico", async () => {
     const { createAssistantQuota } = require("../src/services/assistant/assistantQuota");
     const quota = createAssistantQuota({
