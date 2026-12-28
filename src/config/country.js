@@ -161,33 +161,13 @@ const COUNTRY_CONFIGS = {
   },
 };
 
-/** TLD del otro país: Chile no acepta .pe y Perú no acepta .cl. */
-const FOREIGN_EMAIL_TLD = {
-  CL: "pe",
-  PE: "cl",
-};
-
-function isForeignCountryEmailDomain(domain, countryCode) {
-  const tld = FOREIGN_EMAIL_TLD[String(countryCode || "").trim().toUpperCase()];
-  if (!tld) return false;
-  const normalized = String(domain || "").trim().toLowerCase();
-  return normalized === tld || normalized.endsWith(`.${tld}`);
-}
-
-function publicDomainsForCountry(countryCode) {
-  return PUBLIC_EMAIL_DOMAINS.filter(
-    (domain) => !isForeignCountryEmailDomain(domain, countryCode),
-  );
-}
-
-// El dominio corporativo siempre encabeza la lista: es el que el formulario de
-// login preselecciona. Los públicos del otro país (p. ej. hotmail.cl en Perú)
-// quedan fuera.
+// Se acepta también el dominio corporativo de los otros países: hay gente de
+// Chile con cuenta en la intranet de Perú y al revés. El propio encabeza la
+// lista: es el que el formulario de login preselecciona.
+const CORPORATE_EMAIL_DOMAINS = Object.values(COUNTRY_CONFIGS).map((c) => c.corporateEmailDomain);
 for (const config of Object.values(COUNTRY_CONFIGS)) {
-  config.forbiddenEmailTld = FOREIGN_EMAIL_TLD[config.code];
   config.allowedLoginDomains = [
-    config.corporateEmailDomain,
-    ...publicDomainsForCountry(config.code),
+    ...new Set([config.corporateEmailDomain, ...CORPORATE_EMAIL_DOMAINS, ...PUBLIC_EMAIL_DOMAINS]),
   ];
 }
 
@@ -259,9 +239,7 @@ function formatMoney(amount, countryCode = getCurrentCountry()) {
 module.exports = {
   COUNTRY_CODES,
   PUBLIC_EMAIL_DOMAINS,
-  FOREIGN_EMAIL_TLD,
   isValidCountryCode,
-  isForeignCountryEmailDomain,
   getCurrentCountry,
   getCountryConfig,
   getTimezone,

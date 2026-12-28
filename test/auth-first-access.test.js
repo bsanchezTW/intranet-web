@@ -326,16 +326,22 @@ describe("recuperar contraseña", () => {
     assert.match(mails[0].cta.href, /^\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
   });
 
-  it("rechaza el dominio del otro país", async () => {
-    seedUser({ active: true, email_confirmed: true });
-    const request = browser();
-    const res = await request("POST", "/forgot-password", {
+  it("acepta el dominio del otro país y rechaza uno que no está en la lista", async () => {
+    seedUser({ email: "ana@transworld.pe", active: true, email_confirmed: true, must_change_password: false });
+    let res = await browser()("POST", "/login", {
       username: "ana",
       domain: "transworld.pe",
+      password: "temporal1",
     });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), "/");
+
+    res = await browser()("POST", "/forgot-password", { username: "ana", domain: "transworld.pe" });
+    assert.equal(res.headers.get("location"), "/login?reset=1");
+    assert.equal(mails[0].to, "ana@transworld.pe");
+
+    res = await browser()("POST", "/login", { username: "ana", domain: "otra.pe", password: "temporal1" });
     assert.equal(res.status, 400);
-    assert.match(await res.text(), /no está disponible en Chile/);
-    assert.equal(mails.length, 0);
   });
 
   it("muestra el dominio editable, sin lápiz, con el de la instancia", async () => {

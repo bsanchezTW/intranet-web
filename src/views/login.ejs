@@ -1048,16 +1048,7 @@
       // Misma lista que valida el servidor (config/country.js), inyectada para
       // no mantener dos copias que se desincronicen.
       const ALLOWED_DOMAINS = new Set(<%- JSON.stringify(countryConfig.allowedLoginDomains).replace(/</g, '\\u003c') %>);
-      const FORBIDDEN_TLD = <%- JSON.stringify(countryConfig.forbiddenEmailTld).replace(/</g, '\\u003c') %>;
       const DEFAULT_DOMAIN = <%- JSON.stringify(countryConfig.corporateEmailDomain).replace(/</g, '\\u003c') %>;
-      const COUNTRY_NAME = <%- JSON.stringify(countryConfig.name).replace(/</g, '\\u003c') %>;
-      const FOREIGN_DOMAIN_MSG = 'El dominio .' + FORBIDDEN_TLD + ' no está disponible en ' + COUNTRY_NAME + '.';
-
-      function isForbiddenDomain(domain) {
-        const d = String(domain || '').trim().toLowerCase();
-        if (!d || !FORBIDDEN_TLD) return false;
-        return d === FORBIDDEN_TLD || d.endsWith('.' + FORBIDDEN_TLD);
-      }
 
       function normalizeDomainValue(value) {
         return String(value || '')
@@ -1073,7 +1064,7 @@
         if (at === -1) return { username: raw, domain: null };
         const username = raw.slice(0, at);
         const domain = raw.slice(at + 1);
-        if (!domain || isForbiddenDomain(domain) || !ALLOWED_DOMAINS.has(domain)) {
+        if (!domain || !ALLOWED_DOMAINS.has(domain)) {
           return { username: username, domain: null };
         }
         return { username: username, domain: domain };
@@ -1095,20 +1086,14 @@
         if (!input.value) input.value = DEFAULT_DOMAIN;
         resizeDomainInput(input);
 
-        function markInvalid() {
-          wrap.classList.toggle('login-domain--invalid', isForbiddenDomain(input.value));
-        }
-
         input.addEventListener('input', function () {
           input.value = normalizeDomainValue(input.value);
-          markInvalid();
           resizeDomainInput(input);
         });
 
         // Vacío no es un dominio: vuelve al de la instancia.
         input.addEventListener('blur', function () {
           input.value = normalizeDomainValue(input.value) || DEFAULT_DOMAIN;
-          markInvalid();
           resizeDomainInput(input);
         });
 
@@ -1124,30 +1109,16 @@
         const form = input.closest('form');
         if (form && !form.dataset.domainGuard) {
           form.dataset.domainGuard = '1';
-          form.addEventListener('submit', function (e) {
+          form.addEventListener('submit', function () {
             input.value = normalizeDomainValue(input.value) || DEFAULT_DOMAIN;
             resizeDomainInput(input);
-            if (!isForbiddenDomain(input.value)) {
-              wrap.classList.remove('login-domain--invalid');
-              return;
-            }
-            e.preventDefault();
-            const errorEl = document.getElementById('loginAuthError');
-            if (errorEl) {
-              errorEl.textContent = FOREIGN_DOMAIN_MSG;
-              errorEl.hidden = false;
-            }
-            wrap.classList.add('login-domain--invalid');
-            input.focus();
-            input.select();
           });
         }
 
         return {
           setDomain: function (domain) {
-            if (!domain || isForbiddenDomain(domain)) return;
+            if (!domain) return;
             input.value = domain;
-            markInvalid();
             resizeDomainInput(input);
           }
         };

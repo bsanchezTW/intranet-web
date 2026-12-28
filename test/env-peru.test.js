@@ -157,12 +157,10 @@ describe("env Perú — contrato de instancia (cPanel / dev:pe)", () => {
     assert.equal(features.chileHrPortals, false);
   });
 
-  it("PE-07: login acepta transworld.pe y rechaza transworld.cl", () => {
+  it("PE-07: login propone transworld.pe y también acepta transworld.cl", () => {
     const pe = getCountryConfig("PE");
     assert.equal(pe.allowedLoginDomains[0], "transworld.pe");
-    assert.ok(!pe.allowedLoginDomains.includes("transworld.cl"));
-    assert.ok(!pe.allowedLoginDomains.includes("hotmail.cl"));
-    assert.equal(pe.forbiddenEmailTld, "cl");
+    assert.ok(pe.allowedLoginDomains.includes("transworld.cl"));
     assert.ok(!pe.brand.loginLogo.includes("18"));
     assert.ok(!pe.brand.navbarLogo.includes("18"));
     assert.ok(!pe.brand.loginBackground.includes("18"));

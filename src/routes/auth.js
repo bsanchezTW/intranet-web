@@ -20,7 +20,6 @@ const linkedinService = require("../services/linkedinService");
 const { mapCompletedCourseForView } = require("../utils/schemaMappers");
 const {
   getCountryConfig,
-  isForeignCountryEmailDomain,
 } = require("../config/country");
 const { consumeReturnTo } = require("../utils/returnTo");
 const requireFeature = require("../middlewares/requireFeature");
@@ -124,15 +123,15 @@ async function issueVerificationCode(userId, firstName, email) {
   return code;
 }
 
-// Dominios de correo aceptados por esta instancia. El corporativo cambia según
-// el país (transworld.cl en Chile, transworld.pe en Perú), así que sale de la
-// configuración en vez de estar fijo aquí.
+// Dominios de correo aceptados: los corporativos de todos los países y los
+// públicos. El propio (transworld.cl en Chile, transworld.pe en Perú) es el
+// único que al registrarse no espera la autorización de un administrador.
 const ALLOWED_LOGIN_DOMAINS = new Set(getCountryConfig().allowedLoginDomains);
 
 const TRANSWORLD_EMAIL_DOMAIN = getCountryConfig().corporateEmailDomain;
 
 const EXTERNAL_DOMAIN_PENDING_MSG =
-  "Su correo pertenece a un dominio que no es de Transworld, espere para que un administrador le de acceso";
+  `Su correo no es @${TRANSWORLD_EMAIL_DOMAIN}, espere para que un administrador le dé acceso`;
 
 const AUTH_VIEW_TITLES = {
   login: "Iniciar sesión",
@@ -227,33 +226,11 @@ function stripEmailLocalPart(usernameOrEmail) {
   return atIdx === -1 ? raw : raw.slice(0, atIdx);
 }
 
-function selectedEmailDomain(usernameOrEmail, selectedDomain = null) {
-  const raw = String(usernameOrEmail || "")
-    .trim()
-    .toLowerCase();
-  if (raw.includes("@")) {
-    const parts = raw.split("@");
-    return String(parts[1] || "").trim().toLowerCase();
-  }
-  return String(selectedDomain || "")
-    .trim()
-    .toLowerCase();
-}
-
-function foreignDomainError(domain) {
-  const config = getCountryConfig();
-  if (!isForeignCountryEmailDomain(domain, config.code)) return null;
-  return `El dominio .${config.forbiddenEmailTld} no está disponible en ${config.name}.`;
-}
-
 function isAllowedLoginDomain(domain) {
   const normalized = String(domain || "")
     .trim()
     .toLowerCase();
   if (!normalized) return false;
-  if (isForeignCountryEmailDomain(normalized, getCountryConfig().code)) {
-    return false;
-  }
   return ALLOWED_LOGIN_DOMAINS.has(normalized);
 }
 
@@ -404,9 +381,6 @@ router.post("/login", limitByIp("login"), async (req, res) => {
 
     logger.info("auth", `login ${username}@${domain || "(sin dominio)"}`);
 
-    const tldError = foreignDomainError(selectedEmailDomain(username, domain));
-    if (tldError) return fail(400, tldError);
-
     const email = normalizeCorporateEmail(username, domain);
     if (!email) {
       return fail(400, "Debes ingresar un usuario corporativo válido.");
@@ -517,16 +491,6 @@ router.post(
       const selectedDomain = String(req.body.domain || "")
         .trim()
         .toLowerCase();
-      const tldError = foreignDomainError(
-        selectedEmailDomain(usernameInput, selectedDomain),
-      );
-      if (tldError) {
-        return renderAuthPage(res, "register", {
-          status: 400,
-          error: tldError,
-          formData,
-        });
-      }
       const email = normalizeCorporateEmail(usernameInput, selectedDomain);
       const password = String(req.body.password || "");
       const password2 = String(req.body.password2 || "");
@@ -957,9 +921,6 @@ router.post("/forgot-password", limitByIp("forgot"), async (req, res) => {
     if (!username.trim()) {
       return fail(400, "Debes ingresar tu usuario.");
     }
-    const tldError = foreignDomainError(selectedEmailDomain(username, domain));
-    if (tldError) return fail(400, tldError);
-
     const cleanEmail = normalizeCorporateEmail(username, domain);
     if (!cleanEmail) {
       return fail(400, "Debes ingresar un usuario corporativo válido.");

@@ -676,11 +676,6 @@ body.login-split-page {
   box-shadow: var(--login-field-ring);
 }
 
-.login-field--username .login-username-row:has(.login-domain--invalid) {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
-}
-
 .login-field--username .login-field__input {
   flex: 1;
   min-width: 0;
