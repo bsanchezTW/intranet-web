@@ -259,6 +259,7 @@
     initVistaPreviaCrear(formulario);
 
     var enviarClave = document.getElementById('crear_enviar_clave');
+    var cuentaActiva = document.getElementById('crear_active');
     // true en la segunda pasada, cuando RRHH ya respondió la pregunta.
     var claveDecidida = false;
 
@@ -288,6 +289,12 @@
         window.CampoForm.marcar(fecha, FECHA_REQUERIDA);
       }
 
+      var activa = Boolean(cuentaActiva && cuentaActiva.checked);
+      if (activa && !correoDeCuenta()) {
+        hayError = true;
+        window.CampoForm.marcar(email, 'Correo requerido para activar');
+      }
+
       if (hayError) {
         evento.preventDefault();
         window.CampoForm.enfocarPrimerError(formulario);
@@ -301,10 +308,14 @@
         evento.preventDefault();
         var boton = evento.submitter && evento.submitter.form === formulario ? evento.submitter : null;
         window.IntranetDialog.ask({
-          title: '¿Enviar contraseña temporal?',
-          message: 'Se enviará un correo a ' + correo +
-            ' con una contraseña temporal para que active su acceso a la intranet. ' +
-            'Si eliges no enviarla, podrás hacerlo después desde su ficha.',
+          title: activa ? '¿Enviar contraseña por correo?' : '¿Enviar contraseña temporal?',
+          message: activa
+            ? 'La cuenta quedará activa. Se enviará a ' + correo +
+              ' una contraseña que sirve de inmediato, sin verificar el correo ni cambiarla. ' +
+              'Si eliges no enviarla, la persona tendrá que crearla con «Olvidé mi contraseña».'
+            : 'Se enviará un correo a ' + correo +
+              ' con una contraseña temporal para que active su acceso a la intranet. ' +
+              'Si eliges no enviarla, podrás hacerlo después desde su ficha.',
           acceptLabel: 'Sí, enviar correo',
           cancelLabel: 'No enviar',
         }).then(function (respuesta) {

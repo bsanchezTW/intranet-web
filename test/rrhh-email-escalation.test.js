@@ -26,6 +26,9 @@ function stubModule(relPath, exports) {
 
 const users = new Map();
 const updates = [];
+const sqlUpdates = [];
+const inserts = [];
+const mails = [];
 
 const fakePool = {
   async query(sql, params = []) {
@@ -43,7 +46,18 @@ const fakePool = {
     }
     if (/^UPDATE users SET first_name=\$1/.test(q)) {
       updates.push({ email: params[6], active: params[2], id: params[params.length - 1] });
+      sqlUpdates.push(q);
       return { rows: [], rowCount: 1 };
+    }
+    if (/^INSERT INTO users/.test(q)) {
+      const columnas = q.match(/\(([^)]*)\) VALUES/)[1].split(", ");
+      const valores = q.match(/VALUES \(([^)]*)\)/)[1].split(", ").map((v) => {
+        if (v.startsWith("$")) return params[Number(v.slice(1)) - 1];
+        return v === "TRUE";
+      });
+      assert.equal(columnas.length, valores.length);
+      inserts.push(Object.fromEntries(columnas.map((c, i) => [c, valores[i]])));
+      return { rows: [{ id: 77 }], rowCount: 1 };
     }
     // Lo que sigue al guardado (centros de costo, historial…) no importa aquí.
     return { rows: [], rowCount: 0 };
@@ -59,7 +73,9 @@ const CLAVES_RRHH = (catalog) => [...catalog.byKey.keys()].filter((k) => /^(rrhh
 
 before(async () => {
   stubModule("db.js", fakePool);
-  stubModule("services/mailer.js", { sendMail: async () => {} });
+  // Los centros de costo se guardan aparte y aquí no importan.
+  stubModule("services/costCenters/costCenterService.js", { setUserCostCenters: async () => ({ ok: true }) });
+  stubModule("services/mailer.js", { sendMail: async (msg) => { mails.push(msg); } });
 
   const { emptyPermissions, computePermissions } = require(path.join(SRC, "services/permissions/resolver"));
   const { getCatalog } = require(path.join(SRC, "services/permissions/catalog"));
@@ -98,6 +114,7 @@ before(async () => {
     req.session.user = {
       id: Number(req.body.id),
       rrhh: req.body.rrhh === "1",
+      sinActivar: req.body.sinActivar === "1",
       superadmin: req.body.superadmin === "1",
     };
     res.end();
@@ -105,7 +122,10 @@ before(async () => {
   app.use((req, res, next) => {
     const user = req.session && req.session.user;
     if (!user) return next();
-    req.perms = user.rrhh ? conClaves(user.id, CLAVES_RRHH(getCatalog())) : emptyPermissions(getCatalog(), user.id);
+    req.perms = user.rrhh ? conClaves(
+      user.id,
+      CLAVES_RRHH(getCatalog()).filter((k) => !(user.sinActivar && k === "rrhh.colaborador.activar")),
+    ) : emptyPermissions(getCatalog(), user.id);
     if (user.superadmin) req.perms.superadmin = true;
     next();
   });
@@ -182,6 +202,9 @@ const RRHH = { id: "40", rrhh: "1" };
 beforeEach(() => {
   users.clear();
   updates.length = 0;
+  sqlUpdates.length = 0;
+  inserts.length = 0;
+  mails.length = 0;
 });
 
 describe("RRHH · correo de cuentas con más permisos", () => {
@@ -249,11 +272,51 @@ describe("RRHH · interruptor de la cuenta", () => {
     assert.deepEqual(updates.map((u) => u.active), [true]);
   });
 
-  it("sin correo verificado no se puede activar", async () => {
-    const usuario = seed({ active: false, email_confirmed: false });
+  const DA_POR_VERIFICADO = /email_confirmed=TRUE, must_change_password=FALSE/;
+
+  it("activa sin correo verificado: queda verificado y sin cambio de clave", async () => {
+    const usuario = seed({ active: false, email_confirmed: false, password_hash: "x" });
+    const post = await as(RRHH);
+    const res = await post("/RRHH/editar/5", fichaDe(usuario, { estado_cuenta: "1", active: "1" }));
+    assert.deepEqual(updates.map((u) => u.active), [true]);
+    assert.match(sqlUpdates[0], DA_POR_VERIFICADO);
+    assert.match(decodeURIComponent(res.headers.get("location")), /actualizado/);
+  });
+
+  it("avisa si la cuenta activada no tiene contraseña", async () => {
+    const usuario = seed({ active: false, email_confirmed: false, password_hash: null });
+    const post = await as(RRHH);
+    const res = await post("/RRHH/editar/5", fichaDe(usuario, { estado_cuenta: "1", active: "1" }));
+    assert.match(decodeURIComponent(res.headers.get("location")), /Olvidé\+mi\+contraseña/);
+  });
+
+  it("guardar una cuenta ya activa o desactivarla no toca la verificación", async () => {
+    const usuario = seed({});
     const post = await as(RRHH);
     await post("/RRHH/editar/5", fichaDe(usuario, { estado_cuenta: "1", active: "1" }));
-    assert.deepEqual(updates.map((u) => u.active), [false]);
+    await post("/RRHH/editar/5", fichaDe(usuario, { estado_cuenta: "1" }));
+    assert.equal(sqlUpdates.length, 2);
+    for (const q of sqlUpdates) assert.doesNotMatch(q, /email_confirmed/);
+  });
+
+  it("sin correo no se puede activar", async () => {
+    const usuario = seed({ active: false, email_confirmed: false, email: "" });
+    const post = await as(RRHH);
+    const res = await post(
+      "/RRHH/editar/5",
+      fichaDe(usuario, { birth_date: "1990-01-01", estado_cuenta: "1", active: "1" }),
+    );
+    assert.match(decodeURIComponent(res.headers.get("location")), /agrega un correo/);
+    assert.equal(updates.length, 0);
+  });
+
+  it("sin el permiso de activar no se da por verificada una cuenta recién registrada", async () => {
+    // El registro corporativo deja active=TRUE con el correo sin verificar.
+    const usuario = seed({ active: true, email_confirmed: false });
+    const post = await as({ ...RRHH, sinActivar: "1" });
+    const res = await post("/RRHH/editar/5", fichaDe(usuario, { estado_cuenta: "1", active: "1" }));
+    assert.equal(res.status, 403);
+    assert.equal(updates.length, 0);
   });
 
   it("RRHH no desactiva a un superadmin", async () => {
@@ -270,5 +333,54 @@ describe("RRHH · interruptor de la cuenta", () => {
     const res = await post("/RRHH/editar/40", fichaDe(yo, { estado_cuenta: "1" }));
     assert.equal(res.status, 403);
     assert.equal(updates.length, 0);
+  });
+});
+
+describe("RRHH · alta con la cuenta activa", () => {
+  const ALTA = {
+    first_name: "Luis",
+    last_name: "Soto",
+    email: "luis@transworld.cl",
+    work_area_id: "3",
+    estado_cuenta: "1",
+  };
+  const estado = (fila) => [fila.active, fila.email_confirmed, fila.must_change_password];
+
+  it("queda activa, verificada y sin cambio de clave, y la contraseña va por correo", async () => {
+    const post = await as(RRHH);
+    await post("/RRHH/crear", { ...ALTA, active: "1", enviar_clave: "1" });
+    assert.deepEqual(estado(inserts[0]), [true, true, false]);
+    assert.match(mails[0].text, /tu contraseña es: \w{12}\./);
+    assert.doesNotMatch(mails[0].text + mails[0].html, /verificar|temporal/i);
+
+    const { verifyPassword } = require(path.join(SRC, "services/auth/passwords"));
+    const clave = mails[0].text.match(/es: (\w+)/)[1];
+    assert.equal((await verifyPassword(clave, inserts[0])).ok, true);
+  });
+
+  it("sin enviar la clave queda activa y sin contraseña", async () => {
+    const post = await as(RRHH);
+    const res = await post("/RRHH/crear", { ...ALTA, active: "1", enviar_clave: "0" });
+    assert.deepEqual(estado(inserts[0]), [true, true, false]);
+    assert.equal(inserts[0].password_hash, undefined);
+    assert.equal(mails.length, 0);
+    assert.match(decodeURIComponent(res.headers.get("location")), /Olvidé\+mi\+contraseña/);
+  });
+
+  it("con el interruptor apagado sigue el primer acceso de siempre", async () => {
+    const post = await as(RRHH);
+    await post("/RRHH/crear", { ...ALTA, enviar_clave: "1" });
+    assert.deepEqual(estado(inserts[0]), [false, false, true]);
+    assert.match(mails[0].text, /contraseña temporal es:.*verificar tu correo/);
+  });
+
+  it("sin correo o sin el permiso de activar no se crea activa", async () => {
+    let post = await as(RRHH);
+    let res = await post("/RRHH/crear", { ...ALTA, email: "", birth_date: "1990-01-01", active: "1" });
+    assert.match(decodeURIComponent(res.headers.get("location")), /agrega un correo/);
+    post = await as({ ...RRHH, sinActivar: "1" });
+    res = await post("/RRHH/crear", { ...ALTA, active: "1" });
+    assert.match(decodeURIComponent(res.headers.get("location")), /No tienes permiso para activar/);
+    assert.equal(inserts.length, 0);
   });
 });

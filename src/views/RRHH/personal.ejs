@@ -114,7 +114,8 @@
               const correo   = p.email    || '-';
               const telefono = p.work_phone || '-';
               const telefonoHref = p.telefonoHref || null;
-              const cuentaActiva = p.active === true;
+              // Registrada sin verificar: todavía no puede entrar, aunque active sea TRUE.
+              const cuentaActiva = p.active === true && Boolean(p.email_confirmed);
               const cumpleSort = p.ordenCumple !== undefined ? p.ordenCumple : 9999;
               const cumpleFmt  = p.fechaCumpleFmt || '-';
               // El ticket va junto al correo con que se verificó la cuenta: el de

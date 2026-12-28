@@ -28,7 +28,7 @@ function documentLabel() {
 /**
  * Estado de la cuenta que pide el formulario. El campo oculto
  * `estado_cuenta` dice que el interruptor venía en la ficha; sin él (cuenta
- * propia, superadmin, correo sin verificar) se queda el que tenía.
+ * propia, superadmin, alta sin permiso de activar) se queda el que tenía.
  */
 function activeFromForm(body, previo) {
   if (!body || String(body.estado_cuenta || "") !== "1") return Boolean(previo);
@@ -169,18 +169,37 @@ function parseFechaNacimiento(fecha) {
   return { month: parseInt(m[2], 10) - 1, day: parseInt(m[3], 10) };
 }
 
-/** Clave temporal para el primer acceso: se manda por correo y se cambia al entrar. */
+// Sin caracteres que se confunden al copiarlos a mano (0/O, 1/l/I).
+const ALFABETO_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const LARGO_CLAVE = 12;
+
+/**
+ * Clave que se manda por correo. En el primer acceso normal se cambia al
+ * entrar, pero si RR.HH. activa la cuenta directamente queda como definitiva:
+ * por eso es larga (~70 bits) aunque se llame temporal.
+ */
 async function generarCredencialesTemporales() {
-  const passwordTemporal = crypto.randomBytes(4).toString("hex");
+  const passwordTemporal = Array.from(
+    { length: LARGO_CLAVE },
+    () => ALFABETO_CLAVE[crypto.randomInt(ALFABETO_CLAVE.length)],
+  ).join("");
   const { hash: hashHex, salt: saltHex } = await hashPassword(passwordTemporal);
   return { passwordTemporal, saltHex, hashHex };
 }
+
+const ACTIVAR_SIN_CORREO =
+  "Para activar la cuenta agrega un correo, de empresa o personal: es con el que se inicia sesión.";
 
 function puedeCrearCuentaIntranet(email) {
   return Boolean(email);
 }
 
-function enviarClaveTemporal(email, firstName, passwordTemporal) {
+/** `activa`: la cuenta ya puede entrar, sin verificar el correo ni cambiar la clave. */
+function enviarClaveTemporal(email, firstName, passwordTemporal, { activa = false } = {}) {
+  const etiqueta = activa ? "Contraseña" : "Contraseña temporal";
+  const indicacion = activa
+    ? "Tu cuenta ya está activa: ingresa con tu correo y esta contraseña. Puedes cambiarla cuando quieras desde tu perfil."
+    : "En el primer acceso te pediremos verificar tu correo y cambiar esta contraseña.";
   return sendMail({
     to: email,
     subject: "Cuenta creada en Intranet",
@@ -190,10 +209,10 @@ function enviarClaveTemporal(email, firstName, passwordTemporal) {
     html: `
       <p style="margin:0 0 16px 0;">Hola <strong>${escapeHtml(firstName)}</strong>,</p>
       <p style="margin:0 0 16px 0;">Tu cuenta fue creada en la Intranet Transworld.</p>
-      ${secretBox(passwordTemporal, { label: "Contraseña temporal" })}
-      <p style="margin:0; color:#51637a;">En el primer acceso te pediremos verificar tu correo y cambiar esta contraseña.</p>
+      ${secretBox(passwordTemporal, { label: etiqueta })}
+      <p style="margin:0; color:#51637a;">${indicacion}</p>
     `,
-    text: `Hola ${firstName}, tu contraseña temporal es: ${passwordTemporal}. Ingresa con tu correo y esta contraseña; en el primer acceso te pediremos verificar tu correo.`,
+    text: `Hola ${firstName}, tu ${etiqueta.toLowerCase()} es: ${passwordTemporal}. ${indicacion}`,
   })
     .then(() => true)
     .catch((mailErr) => {
@@ -586,6 +605,18 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
       }
     }
 
+    // Activa desde el alta: entra sin verificar el correo ni cambiar la clave.
+    const activa = activeFromForm(req.body, false);
+    if (activa && !emailClean) {
+      return redirectPersonalCrearError(res, ACTIVAR_SIN_CORREO);
+    }
+    if (activa && !puede(req, "rrhh.colaborador.activar", { ownerId: null, areaId })) {
+      return redirectPersonalCrearError(
+        res,
+        "No tienes permiso para activar cuentas en esa área. Crea la ficha con la cuenta inactiva.",
+      );
+    }
+
     // El modal de alta pregunta si enviar la clave temporal. Si RR.HH. dice
     // que no, la ficha queda sin credenciales y se envían después con el botón
     // «Enviar contraseña temporal» de la edición.
@@ -602,7 +633,7 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
       const { rows: inserted } = await db.queryRetryIdCollision(
         `INSERT INTO users
           (first_name, last_name, email, password_hash, password_salt, active, email_confirmed, must_change_password, work_area_id, birth_date, phone, is_intranet_user, home_tutorial_seen, hire_date, prior_years_credited, progressive_days_override, work_days_per_week, national_id, work_phone, personal_email)
-        VALUES ($1, $2, $3, $4, $5, $6, FALSE, TRUE, $7, $8, $9, TRUE, FALSE, $10, $11, $12, $13, $14, $15, $16)
+        VALUES ($1, $2, $3, $4, $5, $6, $17, $18, $7, $8, $9, TRUE, FALSE, $10, $11, $12, $13, $14, $15, $16)
         RETURNING id`,
         [
           firstName,
@@ -610,7 +641,7 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
           emailClean,
           hashHex,
           saltHex,
-          false, // inactiva hasta que verifique el correo
+          activa, // si no, inactiva hasta que verifique el correo
           areaId,
           fechaVal,
           contacto.personalPhone,
@@ -621,6 +652,8 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
           documentoVal,
           contacto.workPhone,
           contacto.personalEmail,
+          activa, // email_confirmed
+          !activa, // must_change_password
         ],
       );
       userId = inserted[0].id;
@@ -629,21 +662,28 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
         emailClean,
         firstName,
         passwordTemporal,
+        { activa },
       );
-      successMsg = enviado
-        ? "Usuario+creado+correctamente.+Se+envió+la+clave+temporal+al+correo."
-        : "Usuario+creado,+pero+no+se+pudo+enviar+el+correo.+Reintenta+desde+su+ficha.";
+      if (activa) {
+        successMsg = enviado
+          ? "Usuario+creado+con+la+cuenta+activa.+Se+envió+la+contraseña+al+correo."
+          : "Usuario+creado+con+la+cuenta+activa,+pero+no+se+pudo+enviar+el+correo.+Puede+crear+su+contraseña+con+«Olvidé+mi+contraseña».";
+      } else {
+        successMsg = enviado
+          ? "Usuario+creado+correctamente.+Se+envió+la+clave+temporal+al+correo."
+          : "Usuario+creado,+pero+no+se+pudo+enviar+el+correo.+Reintenta+desde+su+ficha.";
+      }
     } else {
       const { rows: inserted } = await db.queryRetryIdCollision(
         `INSERT INTO users
           (first_name, last_name, email, active, email_confirmed, must_change_password, work_area_id, birth_date, phone, is_intranet_user, hire_date, prior_years_credited, progressive_days_override, work_days_per_week, national_id, work_phone, personal_email)
-        VALUES ($1, $2, $3, $4, FALSE, FALSE, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        VALUES ($1, $2, $3, $4, $16, FALSE, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING id`,
         [
           firstName,
           lastName,
           emailClean,
-          false,
+          activa,
           areaId,
           fechaVal,
           contacto.personalPhone,
@@ -655,10 +695,14 @@ router.post("/crear", requirePermission("rrhh.colaborador.crear"), async (req, r
           documentoVal,
           contacto.workPhone,
           contacto.personalEmail,
+          activa, // email_confirmed
         ],
       );
       userId = inserted[0].id;
-      if (emailClean) {
+      if (activa) {
+        successMsg =
+          "Usuario+creado+con+la+cuenta+activa+y+sin+contraseña.+Puede+crearla+con+«Olvidé+mi+contraseña».";
+      } else if (emailClean) {
         successMsg =
           "Colaborador+agregado+sin+enviar+la+clave+temporal.+Puedes+enviarla+desde+su+ficha.";
       }
@@ -901,9 +945,18 @@ router.post(
         );
       }
       const previousUrl = prevUser.foto || null;
-      const correoVerificado = Boolean(prevUser.email_confirmed);
-      // Sin correo verificado la cuenta no puede quedar activa.
-      const activeToSave = correoVerificado && activeFromForm(req.body, prevUser.active);
+      // El registro con correo corporativo deja active=TRUE antes de verificar:
+      // esa cuenta todavía no puede entrar, así que cuenta como inactiva.
+      const estabaActiva = Boolean(prevUser.active && prevUser.email_confirmed);
+      const activeToSave = activeFromForm(req.body, estabaActiva);
+      if (activeToSave && !emailClean) {
+        return redirectPersonalEditarError(res, id, ACTIVAR_SIN_CORREO);
+      }
+      // Activar desde la ficha da por verificado el correo y no obliga a
+      // cambiar la clave. `email_confirmed` tiene que quedar en TRUE: el login
+      // lo exige y syncUnverifiedUsersToDisabled desactiva al arrancar a quien
+      // no lo tenga.
+      const seActiva = activeToSave && !estabaActiva;
       const shouldRemovePhoto =
         eliminar_foto === "1" || eliminar_foto === "true";
 
@@ -915,7 +968,7 @@ router.post(
         contacto.personalPhone = prevUser.phone;
       }
 
-      const cambios = cambiosDeFicha(prevUser, {
+      const cambios = cambiosDeFicha({ ...prevUser, active: estabaActiva }, {
         first_name: firstName,
         last_name: lastName,
         email: emailClean,
@@ -936,7 +989,7 @@ router.post(
         superadmin: Boolean(req.perms && req.perms.superadmin),
         actorId: req.session.user && req.session.user.id,
         targetId: id,
-        antes: { active: Boolean(prevUser.active), areaId: prevUser.work_area_id, email: prevUser.email },
+        antes: { active: estabaActiva, areaId: prevUser.work_area_id, email: prevUser.email },
         despues: { active: activeToSave, areaId, email: emailClean },
         objetivoSuperadmin,
         // Sólo se calcula si el correo cambia: resuelve los permisos de la persona.
@@ -1009,6 +1062,16 @@ router.post(
         values.push(valor);
       }
 
+      if (seActiva) {
+        setClauses.push(
+          "email_confirmed=TRUE",
+          "must_change_password=FALSE",
+          "is_intranet_user=TRUE",
+          "confirm_token=NULL",
+          "confirm_expires=NULL",
+        );
+      }
+
       if (fotoValue !== undefined) {
         setClauses.push(`photo=$${values.length + 1}`);
         values.push(fotoValue);
@@ -1016,7 +1079,9 @@ router.post(
 
       // La clave temporal ya no se envía sola al guardar: RR.HH. la manda
       // explícitamente con «Enviar contraseña temporal» (POST /enviar-clave/:id).
-      const successMsg = "Usuario+actualizado+correctamente";
+      const successMsg = seActiva && !prevUser.password_hash
+        ? "Cuenta+activada.+Aún+no+tiene+contraseña:+puede+crearla+con+«Olvidé+mi+contraseña»."
+        : "Usuario+actualizado+correctamente";
 
       values.push(id);
       await db.query(

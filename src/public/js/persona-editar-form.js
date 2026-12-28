@@ -64,6 +64,8 @@
     const correosExtra = Array.from(form.querySelectorAll('input[type="email"]'))
       .filter(function (input) { return input !== emailInput; });
     const FECHA_REQUERIDA_MSG = 'Fecha requerida sin correo';
+    const ACTIVAR_SIN_CORREO_MSG = 'Correo requerido para activar';
+    const cuentaActiva = document.getElementById('active');
     const EMAIL_LOCKED_MSG = 'Deja un correo de empresa o personal';
 
     /** La cuenta usa el correo de empresa y, si no hay, el personal. */
@@ -102,6 +104,7 @@
         return EMAIL_LOCKED_MSG;
       }
       if (!global.EmailValidate.isValid(emailInput)) return global.EmailValidate.ERROR_MSG;
+      if (cuentaActiva?.checked && sinCorreos()) return ACTIVAR_SIN_CORREO_MSG;
       return '';
     }
 
@@ -168,6 +171,7 @@
     telefonoFields.forEach(function (field) {
       field.querySelector('.phone-field__local')?.addEventListener('input', onTelefonoInput);
     });
+    cuentaActiva?.addEventListener('change', onEmailInput);
     form.addEventListener('submit', onSubmit);
     syncFechaRequired();
 
@@ -228,6 +232,7 @@
       telefonoFields.forEach(function (field) {
         field.querySelector('.phone-field__local')?.removeEventListener('input', onTelefonoInput);
       });
+      cuentaActiva?.removeEventListener('change', onEmailInput);
       form.removeEventListener('submit', onSubmit);
     });
 

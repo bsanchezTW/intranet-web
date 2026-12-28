@@ -22,13 +22,30 @@ const parteLocal = (full) => String(full || '').startsWith(phonePrefix)
   : '';
 const fechaIso = (valor) => valor ? new Date(valor).toISOString().split('T')[0] : '';
 const telMaxLength = countryConfig.phone.nationalDigits + countryConfig.phone.groups.length - 1;
-const cuentaActiva = p.active === true;
+// Sin el correo verificado no puede entrar, aunque `active` sea TRUE (registro).
+const cuentaActiva = p.active === true && Boolean(p.email_confirmed);
 const veDocumento = typeof can === 'function' && can.field('rrhh.colaborador.campo.documento_identidad');
 const veDatos = typeof can === 'function' && can.field('rrhh.colaborador.campo.datos_personales');
 const esSuper = typeof perms !== 'undefined' && perms && perms.superadmin;
 const esPropia = !esCrear && typeof usuario !== 'undefined' && usuario && Number(usuario.id) === Number(p.id);
 // Nadie (salvo el superadmin) cambia el estado de su propia cuenta ni el de un superadmin.
-const bloqueaEstado = !esCrear && !esSuper && (esPropia || Boolean(p.is_superadmin));
+// En el alta, sólo quien puede habilitar cuentas la deja activa de entrada.
+const puedeActivar = typeof can === 'function' && can('rrhh.colaborador.activar');
+const bloqueaEstado = esCrear
+  ? !puedeActivar
+  : !esSuper && (esPropia || Boolean(p.is_superadmin));
+let ayudaEstado = 'Inactiva: no puede iniciar sesión. Lo que puede hacer se define en Gestión de Permisos.';
+if (esCrear) {
+  ayudaEstado = bloqueaEstado
+    ? 'Se activa cuando la persona verifica su correo.'
+    : 'Activa: entra de inmediato, sin verificar el correo ni cambiar la contraseña. Inactiva: se activa cuando verifica su correo.';
+} else if (bloqueaEstado) {
+  ayudaEstado = esPropia
+    ? 'No puedes desactivar tu propia cuenta.'
+    : 'Sólo el superadmin activa o desactiva a otro superadmin.';
+} else if (!p.email_confirmed) {
+  ayudaEstado = 'El correo no está verificado. Si la activas, entra sin verificarlo y con la contraseña que ya tenga: confirma antes que el correo es de esa persona.';
+}
 %>
 
 <section class="modal-section">
@@ -146,30 +163,18 @@ const bloqueaEstado = !esCrear && !esSuper && (esPropia || Boolean(p.is_superadm
 
     <div class="campo-form">
       <%# Interruptor de la cuenta. Sin el campo oculto «estado_cuenta» el servidor
-          deja el estado como estaba (bloqueado o sin correo verificado). %>
+          deja el estado como estaba (bloqueado) o crea la cuenta inactiva. %>
       <span class="campo-form__label" id="<%= pre %>active_label">Cuenta de intranet</span>
-      <% if (!esCrear && p.email_confirmed) { %>
-        <% if (!bloqueaEstado) { %><input type="hidden" name="estado_cuenta" value="1"><% } %>
-        <div class="cuenta-switch__fila"><label class="cuenta-switch">
-          <input type="checkbox" id="active" name="active" value="1" role="switch"
-                 aria-labelledby="<%= pre %>active_label" aria-describedby="active_ayuda"
-                 <%= cuentaActiva ? 'checked' : '' %> <%= bloqueaEstado ? 'disabled' : '' %>>
-          <span class="cuenta-switch__pista" aria-hidden="true"></span>
-          <span class="cuenta-switch__texto cuenta-switch__texto--si">Activa</span>
-          <span class="cuenta-switch__texto cuenta-switch__texto--no">Inactiva</span>
-        </label></div>
-        <p class="campo-form__ayuda" id="active_ayuda"><%= bloqueaEstado && esPropia
-          ? 'No puedes desactivar tu propia cuenta.'
-          : (bloqueaEstado ? 'Sólo el superadmin activa o desactiva a otro superadmin.' : 'Inactiva: no puede iniciar sesión. Lo que puede hacer se define en Gestión de Permisos.') %></p>
-      <% } else { %>
-        <div class="cuenta-switch__fila"><label class="cuenta-switch">
-          <input type="checkbox" id="<%= pre %>active" role="switch" disabled
-                 aria-labelledby="<%= pre %>active_label" aria-describedby="<%= pre %>active_ayuda">
-          <span class="cuenta-switch__pista" aria-hidden="true"></span>
-          <span class="cuenta-switch__texto cuenta-switch__texto--no">Inactiva</span>
-        </label></div>
-        <span class="campo-form__ayuda" id="<%= pre %>active_ayuda">Se puede activar al verificar el correo.</span>
-      <% } %>
+      <% if (!bloqueaEstado) { %><input type="hidden" name="estado_cuenta" value="1"><% } %>
+      <div class="cuenta-switch__fila"><label class="cuenta-switch">
+        <input type="checkbox" id="<%= pre %>active" name="active" value="1" role="switch"
+               aria-labelledby="<%= pre %>active_label" aria-describedby="<%= pre %>active_ayuda"
+               <%= cuentaActiva ? 'checked' : '' %> <%= bloqueaEstado ? 'disabled' : '' %>>
+        <span class="cuenta-switch__pista" aria-hidden="true"></span>
+        <span class="cuenta-switch__texto cuenta-switch__texto--si">Activa</span>
+        <span class="cuenta-switch__texto cuenta-switch__texto--no">Inactiva</span>
+      </label></div>
+      <p class="campo-form__ayuda" id="<%= pre %>active_ayuda"><%= ayudaEstado %></p>
     </div>
 
     <div class="campo-form">
