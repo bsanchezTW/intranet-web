@@ -80,6 +80,8 @@ test/          pruebas con node:test
 
 **Tareas programadas** (cierre de tickets, limpieza de historial, purga de gastos, vacaciones): la app las revisa cada 5 minutos y `<schema>.job_runs` decide que corran una sola vez por periodo. Para no depender de que Passenger mantenga vivo el proceso, programa en cPanel → Cron Jobs, cada 15 minutos y por país, `node scripts/tareas.js --pais CL` (y `--pais PE`), y define `IN_PROCESS_JOBS=false` en la app.
 
+**Caídas del proceso**: cada arranque y cierre queda en `<schema>.app_errors` con `scope = 'proceso'`: `proceso iniciado` (versión y topes del servidor), `proceso cerrado` (apagado normal), `proceso caído` (excepción) y `proceso muerto sin cierre` (lo mataron o se quedó sin memoria; lo informa el siguiente arranque con la última memoria y las rutas en curso, desde `logs/procesos/`). El zip se arma con `git archive --format=zip -o dist/intranet-web.zip HEAD`, que además le graba la versión.
+
 **Correo de soporte** (`npm run email-listener`): procesa todos los correos nuevos por UID (el último procesado queda en `<schema>.email_intake_state`; la primera vez parte del final del buzón), reconecta solo si IMAP se corta e ignora respuestas automáticas, rebotes y correos de la propia casilla.
 
 El test de integración con Postgres (`test/pg-integration.test.js`) corre sólo con `INTEGRATION_PG_URL` apuntando a una base desechable.

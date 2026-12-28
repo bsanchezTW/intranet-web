@@ -19,6 +19,9 @@ const session = require("express-session");
 const { PgSessionStore } = require("./services/session/pgSessionStore");
 const { createErrorLog } = require("./services/errorLog/errorLogStore");
 const { createProcessLifecycle } = require("./services/errorLog/processLifecycle");
+const { createBlackBox } = require("./services/errorLog/blackBox");
+const { describeLimits } = require("./services/errorLog/processLimits");
+const { appVersion } = require("./utils/appVersion");
 const { getCountryDbBinding } = require("./config/supabaseProjects");
 const expressLayouts = require("express-ejs-layouts");
 const db = require("./db");
@@ -175,6 +178,12 @@ const staticOptions = { maxAge: "1d", etag: true };
 app.use(express.static(path.join(__dirname, "public"), staticOptions));
 // FIX: Servir archivos estáticos desde <root>/public (donde vive public/uploads unificado)
 app.use(express.static(path.join(__dirname, "..", "public"), staticOptions));
+
+// Últimas peticiones del proceso, por si muere sin avisar (services/errorLog).
+// Después de los estáticos, que sólo harían ruido. No hace nada hasta start().
+const APP_VERSION = appVersion();
+const blackBox = createBlackBox({ country: countryConfig.code, version: APP_VERSION });
+app.use(blackBox.middleware);
 
 // Hasta que terminan las migraciones y las ensure*Schema del arranque, 503
 // «La intranet se está actualizando» (los estáticos de arriba se sirven
@@ -926,11 +935,13 @@ const errorLog = createErrorLog({
   schema: getCountryDbBinding(countryConfig.code).schema,
 });
 
-const processLifecycle = createProcessLifecycle({ errorLog });
+const processLifecycle = createProcessLifecycle({ errorLog, blackBox });
 
 function startBackgroundJobs() {
   logger.setErrorSink(errorLog.record);
-  errorLog.start();
+  errorLog.start(`proceso iniciado; versión ${APP_VERSION}; ${describeLimits()}`);
+  blackBox.start();
+  blackBox.collect(errorLog.record);
   startupGate.arm();
   runStartupDbTasks().catch((err) => {
     logger.error("db", err);

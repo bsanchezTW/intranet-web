@@ -1,0 +1,2 @@
+# git archive (el zip de cPanel) escribe aquí el commit; ver utils/appVersion.js
+src/version.txt export-subst

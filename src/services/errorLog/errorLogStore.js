@@ -185,9 +185,9 @@ function createErrorLog({ db, schema, options = {}, now = () => Date.now(), memo
   }
 
   /** Fila al arrancar y foto de memoria periódica (con limpieza), sin retener el proceso. */
-  function start() {
+  function start(message = "proceso iniciado") {
     if (timer) return;
-    insert({ level: "info", scope: "proceso", message: "proceso iniciado" });
+    insert({ level: "info", scope: "proceso", message });
     prune();
     timer = setInterval(() => {
       insert({ level: "info", scope: "memoria", message: "foto periódica" });

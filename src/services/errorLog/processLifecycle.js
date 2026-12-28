@@ -13,8 +13,8 @@
  *   4. El proceso termina siempre: tras una excepción no capturada su estado
  *      no es fiable y no se sigue atendiendo con él.
  *
- * Un SIGKILL (el hosting, por memoria) no se puede interceptar: se reconoce
- * porque hay un "proceso iniciado" sin su fila de cierre.
+ * Un SIGKILL (el hosting, por memoria) no se puede interceptar: lo informa
+ * el proceso siguiente con lo que quedó en la caja negra (blackBox.js).
  *
  *   SELECT at, pid, level, message, uptime_s, rss_mb FROM peru.app_errors
  *   WHERE scope = 'proceso' ORDER BY at DESC;
@@ -46,6 +46,7 @@ function drain(server) {
 
 function createProcessLifecycle({
   errorLog,
+  blackBox = null,
   exit = (code) => process.exit(code),
   options = {},
 } = {}) {
@@ -56,10 +57,12 @@ function createProcessLifecycle({
   async function close(entry, code) {
     closing = true;
     try {
-      await Promise.all([
+      if (blackBox) blackBox.markClosing(entry.message);
+      const [, recorded] = await Promise.all([
         Promise.race([drain(server), wait(cfg.drainMs)]),
         Promise.race([errorLog.recordFinal({ scope: "proceso", ...entry }), wait(cfg.recordMs)]),
       ]);
+      if (blackBox && recorded === true) blackBox.remove();
     } catch (err) {
       console.error("[proceso] fallo al cerrar:", err);
     } finally {
