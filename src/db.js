@@ -168,7 +168,24 @@ function setPoolPort(port) {
   process.env.DB_PORT = String(port);
 }
 
+/**
+ * pg-pool sólo escucha los errores de una conexión mientras está ociosa: al
+ * prestarla (getClient, pool.connect) quita su oyente. Si la base la corta en
+ * una pausa entre dos consultas de una transacción, ese "error" sin oyente
+ * tumba el proceso y con él todas las respuestas en curso. Por eso cada
+ * conexión lleva un oyente propio toda su vida. La consulta siguiente falla
+ * con un error normal, que la ruta sí maneja, y el pool descarta la conexión.
+ */
 function attachPoolHandlers(target) {
+  const lent = new WeakSet();
+  target.on("acquire", (client) => lent.add(client));
+  target.on("release", (_err, client) => lent.delete(client));
+  target.on("connect", (client) => {
+    client.on("error", (error) => {
+      // Ociosa: ya la informa el "error" del pool.
+      if (lent.has(client)) logger.error("db", error);
+    });
+  });
   target.on("error", (error) => {
     logger.error("db", error);
   });
@@ -188,7 +205,7 @@ function replacePool(next) {
   const previous = pool;
   pool = next;
   attachPoolHandlers(pool);
-  previous.removeAllListeners();
+  // Conserva sus oyentes: un corte mientras se cierra emitiría "error" sin nadie.
   previous.end().catch(() => {});
 }
 
@@ -356,5 +373,6 @@ module.exports = {
   postgresOptionsForCountry,
   currentPoolPort,
   getPoolDiagnostics,
+  attachPoolHandlers,
   warmPool,
 };

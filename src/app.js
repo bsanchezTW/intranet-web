@@ -18,6 +18,7 @@ const { createReadStream } = require("fs");
 const session = require("express-session");
 const { PgSessionStore } = require("./services/session/pgSessionStore");
 const { createErrorLog } = require("./services/errorLog/errorLogStore");
+const { createProcessLifecycle } = require("./services/errorLog/processLifecycle");
 const { getCountryDbBinding } = require("./config/supabaseProjects");
 const expressLayouts = require("express-ejs-layouts");
 const db = require("./db");
@@ -925,6 +926,8 @@ const errorLog = createErrorLog({
   schema: getCountryDbBinding(countryConfig.code).schema,
 });
 
+const processLifecycle = createProcessLifecycle({ errorLog });
+
 function startBackgroundJobs() {
   logger.setErrorSink(errorLog.record);
   errorLog.start();
@@ -947,7 +950,12 @@ function onHttpListening(bindLabel) {
 }
 
 function listenAndLog(args, bindLabel) {
-  const server = app.listen(...args, () => onHttpListening(bindLabel));
+  const server = app.listen(...args, () => {
+    processLifecycle.attach(server, {
+      passenger: typeof PhusionPassenger !== "undefined" ? PhusionPassenger : null,
+    });
+    onHttpListening(bindLabel);
+  });
   server.on("error", (err) => {
     logger.error("http", err);
     // Si el puerto está ocupado el proceso igual abre el pool de Postgres.

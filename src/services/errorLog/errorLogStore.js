@@ -168,6 +168,12 @@ function createErrorLog({ db, schema, options = {}, now = () => Date.now(), memo
     return insert({ ...entry, repeats });
   }
 
+  /** Motivo del cierre: sin tope ni agrupación, porque no habrá otra ocasión. */
+  function recordFinal(entry = {}) {
+    stop();
+    return insert(entry);
+  }
+
   function prune() {
     return ready()
       .then(() =>
@@ -195,7 +201,7 @@ function createErrorLog({ db, schema, options = {}, now = () => Date.now(), memo
     timer = null;
   }
 
-  return { table, ready, record, prune, start, stop };
+  return { table, ready, record, recordFinal, prune, start, stop };
 }
 
 module.exports = { createErrorLog, memorySnapshot, DEFAULTS };
